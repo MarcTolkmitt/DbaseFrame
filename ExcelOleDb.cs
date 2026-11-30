@@ -36,7 +36,7 @@ namespace DbaseFrame
     {
         /// <summary>
         /// created on: 22.10.24
-        /// last edit: 28.11.26
+        /// last edit: 30.11.26
         /// 27.11.26: Lesen über OpenSource( ): fehlende Datei → FileNotFoundException ( vorher legte der
         ///           ACE-Treiber stillschweigend eine neue, leere Mappe an ), defekte Datei →
         ///           InvalidDataException mit verständlicher Meldung statt roher OleDbException;
@@ -71,8 +71,9 @@ namespace DbaseFrame
         ///           Tabellenname vor dem Dialog geprüft ( CheckTableName, Regeln gemessen ), CREATE TABLE übersetzt;
         ///           neues Feld writtenTableName: Name der geschriebenen Tabelle, wie GetTableName / GetSheetName ihn liefert
         ///           28.11.26 ( 2 ): GetTableName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetTableCount
+        /// 30.11.26: WriteListDoubleToNewTarget meldet NaN / Unendlich ( ExcelOleDb.CheckFinite, wie ExcelInterop )
         /// </summary>
-        Version version = new Version( "1.0.15" );
+        Version version = new Version( "1.1.0" );
 
         // Connect to the Excel file
         /// <summary>
@@ -410,6 +411,23 @@ namespace DbaseFrame
                     + " fehlerfrei ausführen ). Nichts geschrieben." );
 
         }   // Ende: void CheckHasData
+
+        /// <summary>
+        /// Prüft Zahlen vor dem Schreiben auf NaN und Unendlich ( 30.11.26, wie ExcelInterop.CheckFinite; vorher schrieb
+        /// ExcelOleDb dafür still eine leere Zelle, AccessOleDb NaN bzw. Unendlich, gemessen ).
+        /// </summary>
+        /// <param name="rows">die Zeilen</param>
+        /// <param name="funktion">aufrufende Klasse und Funktion für die Meldung</param>
+        /// <exception cref="ArgumentException">NaN oder Unendlich, mit Position ( spalte, zeile ) ab 0</exception>
+        internal static void CheckFinite( List<double[]> rows, string funktion )
+        {
+            for ( int y = 0; y < rows.Count; y++ )
+                for ( int x = 0; x < rows[ y ].Length; x++ )
+                    if ( double.IsNaN( rows[ y ][ x ] ) || double.IsInfinity( rows[ y ][ x ] ) )
+                        throw new ArgumentException( funktion + ": Wert an ( " + x + ", " + y + " ) ist "
+                            + rows[ y ][ x ] + ", nur endliche Zahlen sind möglich. Nichts geschrieben." );
+
+        }   // Ende: void CheckFinite
 
         /// <summary>
         /// Prüft die Zieldatei vor dem Schreiben und liefert die Zwischendatei, in die geschrieben wird ( 28.11.26,
@@ -1016,6 +1034,7 @@ namespace DbaseFrame
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben; false = Dialog abgebrochen, nichts geschrieben</returns>
         /// <exception cref="InvalidOperationException">keine Zahlen zum Schreiben, oder die Tabelle ließ sich nicht anlegen</exception>
+        /// <exception cref="ArgumentException">NaN oder Unendlich in den Zahlen, oder der Tabellenname ist ungültig</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteListDoubleToNewTarget( string newFileTarget = "", string newTableName = "newDoubles", bool overwrite = false )
         {
@@ -1023,6 +1042,7 @@ namespace DbaseFrame
             writtenTableName = "";
             // die Daten haben zu passen: vor Dialog und Datei prüfen ( 28.11.26: Ausnahme statt MessageBox )
             CheckHasData( valuesDouble, "ExcelOleDb.WriteListDoubleToNewTarget", "ReadDoubleList" );
+            CheckFinite( valuesDouble, "ExcelOleDb.WriteListDoubleToNewTarget" );
             CheckTableName( newTableName, forbiddenTableCharsExcel, "ExcelOleDb.WriteListDoubleToNewTarget" );
 
             bool perDialog = ( newFileTarget == "" );

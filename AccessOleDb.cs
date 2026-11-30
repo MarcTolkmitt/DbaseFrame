@@ -36,7 +36,7 @@ namespace DbaseFrame
     {
         /// <summary>
         /// created on: 05.11.24
-        /// last edit: 28.11.26
+        /// last edit: 30.11.26
         /// 27.11.26: Lesen wie ExcelOleDb abgesichert: Dialog abgebrochen → keine Datei ( lastError, vorher
         ///           stillschweigend Access_Test.accdb ); OpenSource( ) meldet fehlende, gesperrte ( vorher Absturz im
         ///           ACE-Treiber ), beschädigte Datei verständlich; ohne gewählte Tabelle klare Meldung; Tabellenwahl
@@ -57,8 +57,9 @@ namespace DbaseFrame
         ///           Tabellenname vor dem Dialog geprüft ( ExcelOleDb.CheckTableName ), CREATE TABLE übersetzt;
         ///           neues Feld writtenTableName: Name der geschriebenen Tabelle, wie GetTableName / GetSheetName ihn liefert
         ///           28.11.26 ( 2 ): GetTableName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetTableCount
+        /// 30.11.26: WriteListDoubleToNewTarget meldet NaN / Unendlich ( ExcelOleDb.CheckFinite, wie ExcelInterop )
         /// </summary>
-        Version version = new Version( "1.0.7" );
+        Version version = new Version( "1.1.0" );
         /*
         string connectionString = "Driver={Microsoft Access Driver (*.mdb, *.accdb)};" +
                                  "Dbq=C:\\Path\\To\\Your\\Database.accdb;" +
@@ -578,6 +579,7 @@ namespace DbaseFrame
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben; false = Dialog abgebrochen, nichts geschrieben</returns>
         /// <exception cref="InvalidOperationException">keine Zahlen zum Schreiben, oder die Tabelle ließ sich nicht anlegen</exception>
+        /// <exception cref="ArgumentException">NaN oder Unendlich in den Zahlen, oder der Tabellenname ist ungültig</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteListDoubleToNewTarget( string newFileTarget = "", string newTableName = "newDoubles", bool overwrite = false )
         {
@@ -585,6 +587,7 @@ namespace DbaseFrame
             // die Daten haben zu passen: vor Dialog und Datei prüfen ( 28.11.26: Ausnahme statt MessageBox )
             writtenTableName = "";   // ganz oder gar nicht: erst nach gelungenem Schreiben gesetzt ( 28.11.26 )
             ExcelOleDb.CheckHasData( valuesDouble, funktion, "ReadDoubleList" );
+            ExcelOleDb.CheckFinite( valuesDouble, funktion );
             ExcelOleDb.CheckTableName( newTableName, ExcelOleDb.forbiddenTableCharsAccess, funktion );
             List<object[]> zeilen = new List<object[]>( );
             foreach ( double[] zeile in valuesDouble )
