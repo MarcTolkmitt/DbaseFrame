@@ -1,4 +1,4 @@
-available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.0.8**, state 27.11.2026, **Update 28.11.2026: 1.0.9**, **Update 30.11.2026: 1.1.11**; see chapter 5 for the current behaviour ).
+available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.1.12**, state 30.11.2026; see chapter 5 for the current behaviour ).
 
 
 
@@ -202,7 +202,7 @@ In writing the data to an excel workbook the strength of the interop classes can
 
 
 
-### <u>5. State 27.11.2026 ( package 1.0.8 )</u>
+### <u>5. State 30.11.2026 ( package 1.1.12 )</u>
 
 **The data have to fit, otherwise there is an error message** – nothing is bent silently:
 
@@ -215,11 +215,11 @@ In writing the data to an excel workbook the strength of the interop classes can
 
 **Files:** missing, damaged, password protected or locked files give an understandable message. A file locked completely by another program used to crash the whole program inside the ACE driver; this is now checked beforehand.
 
-**Classes and versions:** 'ExcelInterop' 1.0.8 ( Excel via COM, needs Excel ), 'ExcelOleDb' 1.0.14 and 'AccessOleDb' 1.0.6 ( ACE driver ). The package number is kept in the project file; 'PackageInfo' delivers version and commit, the demo program shows them at the start.
+**Classes and versions:** 'ExcelInterop' 1.1.7 ( Excel via COM, needs Excel ), 'ExcelOleDb' 1.1.2 and 'AccessOleDb' 1.1.1 ( ACE driver ). The package number is kept in the project file; 'PackageInfo' delivers version and commit, the demo program shows them at the start.
 
 **Known limit of the ACE driver:** it guesses the type of a column from the first 8 rows. Text appearing later in a number column comes in as empty ( 0 ). For strict checking of every cell use 'ExcelInterop'.
 
-**Demo program:** menus 'OleDb Excel', 'Interop Excel' ( 14 items ) and 'OleDb Access'; every error is shown in the window and the program goes on. Test files: 'Parable_Demo.xlsx', 'StringGolfer.xlsx' ( texts ), 'Defekt_Test.xlsx' ( damaged ), 'Access_Test.accdb'.
+**Demo program:** menus 'OleDb Excel', 'Interop Excel' ( 15 items ) and 'OleDb Access'; every error is shown in the window and the program goes on. Test files: 'Parable_Demo.xlsx', 'StringGolfer.xlsx' ( texts ), 'Defekt_Test.xlsx' ( damaged ), 'Access_Test.accdb'.
 
 **Update 28.11.2026 ( package 1.0.9 ):** all three classes offer 'ReadColumnNames( int numTable )': the column names of a table or sheet without reading the data, the same names a read puts into 'headers'. A number that does not exist and an empty sheet give an error message. The demo program shows the column names of every table or sheet in each of its three menus ( new menu item, so 'Interop Excel' has 15 items now ); an empty sheet shows its error in its own line. 'AccessOleDb.ColumnNameDummy( )' did nothing and is marked obsolete. 'ExcelOleDb' now counts only worksheets ( no named ranges like the print area or an autofilter ); its numbers follow the alphabetical order of the ACE driver, while 'ExcelInterop' counts in the order of the sheets in Excel. Versions: 'ExcelInterop' 1.0.9, 'ExcelOleDb' 1.0.15, 'AccessOleDb' 1.0.7. New test files: 'Blaetter_Test.xlsx' ( several sheets, empty sheet, header only, duplicate headers, mixed column ), 'Leer_Test.xlsx' and damaged files ( 'Null_Test.xlsx', 'KeinZip_Test.xlsx', 'ZipOhneMappe_Test.xlsx', 'XmlKaputt_Test.xlsx' ).
 
@@ -237,7 +237,7 @@ New in `ExcelInterop` for log files: `OpenOrCreateWorkbook( firstSheetName )` op
 
 Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ).
 
-**Update 30.11.2026 ( package 1.1.11: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
+**Update 30.11.2026 ( package 1.1.12: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
 
 - **Writing with OleDb:** NaN or infinity gives an 'ArgumentException' ( before: Excel stored an empty cell, Access the NaN ). Rows of different length or a missing row give an 'ArgumentException' ( before: the surplus values were lost ). A null text becomes empty in both classes.
 - **Reading numbers ( all classes ):** the texts 'NaN', '∞' or '1E999' are not numbers.
@@ -263,7 +263,7 @@ The tests behind this package and what they are good for. They are small console
 
 ### <u>7.1 regression: did anything change that should not change?</u>
 
-Purpose: the changes of 30.11.2026 ( chapter 5 ) must not change the normal behaviour. The same test files are read, counted and written with the old package 1.0.9 and with the new build. Every unplanned difference would be an error.
+Purpose: the changes of 30.11.2026 ( chapter 5 ) must not change the normal behaviour. The same test files are read, counted and written with the old package 1.0.9 and with the new build 1.1.11 ( 1.1.12 changes only this README ). Every unplanned difference would be an error.
 
 |Test|What it checks and why|Lines 1.0.9 / new|Differences|
 |-|-|-|-|
