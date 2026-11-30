@@ -72,9 +72,10 @@ namespace DbaseFrame
         ///           neues Feld writtenTableName: Name der geschriebenen Tabelle, wie GetTableName / GetSheetName ihn liefert
         ///           28.11.26 ( 2 ): GetTableName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetTableCount
         /// 30.11.26: WriteListDoubleToNewTarget meldet NaN / Unendlich ( ExcelOleDb.CheckFinite, wie ExcelInterop );
-        ///           Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich; auch AccessOleDb )
+        ///           Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich; auch AccessOleDb );
+        ///           Write…ToNewTarget melden ungleich lange oder fehlende Zeilen ( CheckHasData ), null-Text wird leer
         /// </summary>
-        Version version = new Version( "1.1.1" );
+        Version version = new Version( "1.1.2" );
 
         // Connect to the Excel file
         /// <summary>
@@ -405,11 +406,17 @@ namespace DbaseFrame
         /// <param name="funktion">aufrufende Klasse und Funktion für die Meldung</param>
         /// <param name="lesen">Lesefunktion, die die Daten liefert ( für den Hinweis in der Meldung )</param>
         /// <exception cref="InvalidOperationException">keine Zeilen oder leere erste Zeile, nichts geschrieben</exception>
+        /// <exception cref="ArgumentException">Zeilen verschieden lang, nichts geschrieben</exception>
         internal static void CheckHasData<T>( List<T[]> rows, string funktion, string lesen )
         {
-            if ( ( rows == null ) || ( rows.Count < 1 ) || ( rows[ 0 ].Length == 0 ) )
+            if ( ( rows == null ) || ( rows.Count < 1 ) || ( rows[ 0 ] == null ) || ( rows[ 0 ].Length == 0 ) )
                 throw new InvalidOperationException( funktion + ": keine Daten zum Schreiben ( zuerst " + lesen
                     + " fehlerfrei ausführen ). Nichts geschrieben." );
+            // 30.11.26: alle Zeilen gleich lang ( vorher zu lange Zeile still abgeschnitten, zu kurze roher Treiberfehler )
+            for ( int y = 1; y < rows.Count; y++ )
+                if ( ( rows[ y ] == null ) || ( rows[ y ].Length != rows[ 0 ].Length ) )
+                    throw new ArgumentException( funktion + ": Zeile " + y + " hat " + ( rows[ y ]?.Length ?? 0 )
+                        + " Werte, erwartet " + rows[ 0 ].Length + " wie in Zeile 0. Nichts geschrieben." );
 
         }   // Ende: void CheckHasData
 
@@ -1036,7 +1043,7 @@ namespace DbaseFrame
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben; false = Dialog abgebrochen, nichts geschrieben</returns>
         /// <exception cref="InvalidOperationException">keine Zahlen zum Schreiben, oder die Tabelle ließ sich nicht anlegen</exception>
-        /// <exception cref="ArgumentException">NaN oder Unendlich in den Zahlen, oder der Tabellenname ist ungültig</exception>
+        /// <exception cref="ArgumentException">NaN oder Unendlich in den Zahlen, Zeilen verschieden lang, oder der Tabellenname ist ungültig</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteListDoubleToNewTarget( string newFileTarget = "", string newTableName = "newDoubles", bool overwrite = false )
         {
@@ -1114,7 +1121,7 @@ namespace DbaseFrame
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben; false = Dialog abgebrochen, nichts geschrieben</returns>
         /// <exception cref="InvalidOperationException">keine Texte zum Schreiben, oder die Tabelle ließ sich nicht anlegen</exception>
-        /// <exception cref="ArgumentException">ein Text ist länger als 'maxTextLength', oder der Tabellenname ist ungültig</exception>
+        /// <exception cref="ArgumentException">ein Text ist länger als 'maxTextLength', Zeilen verschieden lang, oder der Tabellenname ist ungültig</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteListStringToNewTarget( string newFileTarget = "", string newTableName = "newStrings", bool overwrite = false )
         {
@@ -1158,7 +1165,7 @@ namespace DbaseFrame
 
                         for ( int pos = 0; pos < row.Length; pos++ )
                             //command.Parameters.AddWithValue( $"@{pos}", row[ pos ] );
-                            command.Parameters.Add( $"@{pos}", OleDbType.VarChar ).Value = row[ pos ];
+                            command.Parameters.Add( $"@{pos}", OleDbType.VarChar ).Value = (object?)row[ pos ] ?? DBNull.Value;   // 30.11.26: null = leer, wie AccessOleDb
 
                         command.ExecuteNonQuery();
                     }

@@ -57,9 +57,10 @@ namespace DbaseFrame
         ///           Tabellenname vor dem Dialog geprüft ( ExcelOleDb.CheckTableName ), CREATE TABLE übersetzt;
         ///           neues Feld writtenTableName: Name der geschriebenen Tabelle, wie GetTableName / GetSheetName ihn liefert
         ///           28.11.26 ( 2 ): GetTableName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetTableCount
-        /// 30.11.26: WriteListDoubleToNewTarget meldet NaN / Unendlich ( ExcelOleDb.CheckFinite, wie ExcelInterop )
+        /// 30.11.26: WriteListDoubleToNewTarget meldet NaN / Unendlich ( ExcelOleDb.CheckFinite, wie ExcelInterop );
+        ///           Write…ToNewTarget melden ungleich lange oder fehlende Zeilen ( ExcelOleDb.CheckHasData )
         /// </summary>
-        Version version = new Version( "1.1.0" );
+        Version version = new Version( "1.1.1" );
         /*
         string connectionString = "Driver={Microsoft Access Driver (*.mdb, *.accdb)};" +
                                  "Dbq=C:\\Path\\To\\Your\\Database.accdb;" +
@@ -579,7 +580,7 @@ namespace DbaseFrame
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben; false = Dialog abgebrochen, nichts geschrieben</returns>
         /// <exception cref="InvalidOperationException">keine Zahlen zum Schreiben, oder die Tabelle ließ sich nicht anlegen</exception>
-        /// <exception cref="ArgumentException">NaN oder Unendlich in den Zahlen, oder der Tabellenname ist ungültig</exception>
+        /// <exception cref="ArgumentException">NaN oder Unendlich in den Zahlen, Zeilen verschieden lang, oder der Tabellenname ist ungültig</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteListDoubleToNewTarget( string newFileTarget = "", string newTableName = "newDoubles", bool overwrite = false )
         {
@@ -608,7 +609,7 @@ namespace DbaseFrame
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben; false = Dialog abgebrochen, nichts geschrieben</returns>
         /// <exception cref="InvalidOperationException">keine Texte zum Schreiben, oder die Tabelle ließ sich nicht anlegen</exception>
-        /// <exception cref="ArgumentException">ein Text ist länger als 'ExcelOleDb.maxTextLength', oder der Tabellenname ist ungültig</exception>
+        /// <exception cref="ArgumentException">ein Text ist länger als 'ExcelOleDb.maxTextLength', Zeilen verschieden lang, oder der Tabellenname ist ungültig</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteListStringToNewTarget( string newFileTarget = "", string newTableName = "newStrings", bool overwrite = false )
         {
