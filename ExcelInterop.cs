@@ -77,9 +77,10 @@ namespace DbaseFrame
         ///           SelectOrCreateSheet ( Blatt je Routine, Kopfzeile ), InsertRowTop ( neueste Zeile oben, Datum als
         ///           Excel-Datum ); die Mappe darf dafür bis zum Ende offen bleiben, ExcelInteropQuit erst zum Schluss
         ///           28.11.26 ( 2 ): GetSheetName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetSheetCount; ohne geöffnete Mappe InvalidOperationException ( CheckOpen ) statt NullReferenceException
-        /// 30.11.26: Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich )
+        /// 30.11.26: Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich );
+        ///           Texte über maxCellLength Zeichen werden gemeldet ( vorher still gekürzt ), führendes ' bleibt erhalten ( ExcelText )
         /// </summary>
-        Version version = new Version( "1.1.0" );
+        Version version = new Version( "1.1.1" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -857,6 +858,8 @@ namespace DbaseFrame
         public int SelectOrCreateSheet( string sheetName, string[]? header = null )
         {
             CheckSheetName( sheetName, "SelectOrCreateSheet" );
+            if ( header != null )
+                CheckStrings( header, "SelectOrCreateSheet" );   // 30.11.26: Texte nicht zu lang
             CheckOpen( "SelectOrCreateSheet" );
             Excel.Sheets sheetsList = workbook.Worksheets;
             for ( int nr = 1; nr <= sheetsList.Count; nr++ )
@@ -909,6 +912,8 @@ namespace DbaseFrame
                     throw new ArgumentException( $"ExcelInterop.InsertRowTop: Wert {x + 1} ist keine endliche Zahl ( {zahl} )." );
                 else if ( wert is string text )
                 {   // Text bleibt Text: mit Präfix ' ( sonst rechnet Excel "=…" als Formel, gemessen 28.11.26 ); leer bleibt leer
+                    if ( text.Length >= maxCellLength )   // 30.11.26: mit dem Präfix höchstens maxCellLength
+                        throw new ArgumentException( $"ExcelInterop.InsertRowTop: Text {x + 1} hat {text.Length} Zeichen, höchstens {maxCellLength - 1} sind möglich." );
                     zeile[ 0, x ] = ( text.Length == 0 ) ? null : "'" + text;
                 }
                 else
@@ -945,7 +950,7 @@ namespace DbaseFrame
             if ( ( header == null ) || ( header.Length == 0 ) )
                 return;
             workbookChanged = true;   // 28.11.26: ExcelInteropQuit speichert dann
-            worksheet.Range[ GetColumnFromNumber( 1 ) + "1", GetColumnFromNumber( header.Length ) + "1" ].Value2 = header;
+            worksheet.Range[ GetColumnFromNumber( 1 ) + "1", GetColumnFromNumber( header.Length ) + "1" ].Value2 = ExcelTexts( header );
 
         }   // Ende: void WriteHeader
 
@@ -1294,14 +1299,70 @@ namespace DbaseFrame
         /// Prüft vor dem Schreiben, ob es Texte gibt ( Gegenstück zu CheckFinite für Zahlen ).
         /// </summary>
         /// <exception cref="InvalidOperationException">keine Texte ( z. B. ReadStrings gescheitert )</exception>
+        /// <exception cref="ArgumentException">ein Text ist zu lang ( CheckCellLength )</exception>
         static void CheckStrings( string[,] matrix, string funktion )
         {
             // keine Daten: ReadStrings leert 'valuesStringArray' zu Beginn ( 27.11.26 ), nach einem Fehler bleibt es leer
             if ( matrix == null )
                 throw new InvalidOperationException( "ExcelInterop." + funktion
                     + ": keine Texte vorhanden ( zuerst ReadStrings fehlerfrei ausführen )." );
+            for ( int x = 0; x < matrix.GetLength( 0 ); x++ )
+                for ( int y = 0; y < matrix.GetLength( 1 ); y++ )
+                    CheckCellLength( matrix[ x, y ], "( " + x + ", " + y + " )", funktion );
 
         }   // Ende: void CheckStrings
+
+        /// <summary>
+        /// Prüft ein Feld von Texten vor dem Schreiben ( wie CheckStrings für Matrizen, 30.11.26 ).
+        /// </summary>
+        /// <exception cref="ArgumentException">ein Text ist zu lang</exception>
+        /// <exception cref="InvalidOperationException">kein Feld übergeben</exception>
+        static void CheckStrings( string[] feld, string funktion )
+        {
+            if ( feld == null )
+                throw new InvalidOperationException( "ExcelInterop." + funktion + ": keine Texte übergeben." );
+            for ( int x = 0; x < feld.Length; x++ )
+                CheckCellLength( feld[ x ], "( " + x + " )", funktion );
+
+        }   // Ende: void CheckStrings
+
+        /// <summary>
+        /// Höchstlänge eines Zelltexts in Excel; längere schneidet Excel ohne Meldung ab ( gemessen 30.11.26 ).
+        /// </summary>
+        public const int maxCellLength = 32767;
+
+        /// <summary>
+        /// Prüft die Länge eines Zelltexts so, wie er an Excel geht ( ein führendes ' zählt doppelt, siehe ExcelText ).
+        /// </summary>
+        /// <exception cref="ArgumentException">der Text ist zu lang</exception>
+        static void CheckCellLength( string? text, string ort, string funktion )
+        {
+            if ( ( ExcelText( text )?.Length ?? 0 ) > maxCellLength )
+                throw new ArgumentException( "ExcelInterop." + funktion + ": Text an " + ort + " hat " + text!.Length
+                    + " Zeichen, Excel kann höchstens " + maxCellLength + " speichern ( ein führendes ' zählt doppelt )." );
+
+        }   // Ende: void CheckCellLength
+
+        /// <summary>
+        /// Text für Excel: ein führendes ' ist dort nur ein Kennzeichen und ginge verloren, daher doppelt ( gemessen 30.11.26 ).
+        /// </summary>
+        static string? ExcelText( string? text )
+        {
+            return ( ( ( text != null ) && ( text.Length > 0 ) && ( text[ 0 ] == '\'' ) ) ? "'" + text : text );
+
+        }   // Ende: string ExcelText
+
+        /// <summary>
+        /// Kopie eines Felds von Texten für Excel ( ExcelText je Element ).
+        /// </summary>
+        static string?[] ExcelTexts( string[] feld )
+        {
+            string?[] kopie = new string?[ feld.Length ];
+            for ( int x = 0; x < feld.Length; x++ )
+                kopie[ x ] = ExcelText( feld[ x ] );
+            return ( kopie );
+
+        }   // Ende: string[] ExcelTexts
 
         /// <summary>
         /// Prüft ein Feld vor dem Schreiben auf NaN und Unendlich ( wie CheckFinite für Matrizen ).
@@ -1404,6 +1465,21 @@ namespace DbaseFrame
         }   // Ende: T[,] ToExcelOrder
 
         /// <summary>
+        /// Wie ToExcelOrder für Zahlen, dazu ExcelText je Element ( 30.11.26 ).
+        /// </summary>
+        /// <param name="matrix">Matrix( x, y )</param>
+        /// <returns>Kopie [ y, x ] für Range.Value2</returns>
+        static string?[,] ToExcelOrder( string[,] matrix )
+        {
+            string?[,] excelFeld = ToExcelOrder<string?>( matrix );
+            for ( int y = 0; y < excelFeld.GetLength( 0 ); y++ )
+                for ( int x = 0; x < excelFeld.GetLength( 1 ); x++ )
+                    excelFeld[ y, x ] = ExcelText( excelFeld[ y, x ] );
+            return ( excelFeld );
+
+        }   // Ende: string[,] ToExcelOrder
+
+        /// <summary>
         /// Reads a subset of the table's data as a 2D array of strings.
         /// Koordinaten im Blatt ab 1, X = Spalte, Y = Zeile, Anfang und Ende eingeschlossen.
         /// </summary>
@@ -1458,6 +1534,8 @@ namespace DbaseFrame
             // Koordinaten prüfen: Excel zählt ab 1
             if ( ( startX < 1 ) || ( startY < 1 ) )
                 throw new ArgumentException( "ExcelInterop.WriteStrings: Koordinaten ab 1" );
+            // die Daten haben zu passen ( 30.11.26 ): Texte vorhanden und nicht zu lang
+            CheckStrings( dataArray, "WriteStrings" );
 
             // das gewählte Blatt ( 27.11.26: vorher nicht gesetzt, ohne vorheriges Lesen NullReferenceException )
             worksheet = SelectedSheet( );
@@ -1492,6 +1570,7 @@ namespace DbaseFrame
         /// <param name="dataArray">2d string array, Matrix( x, y )</param>
         public void AppendRowStringMatrix(string[,] dataArray)
         {
+            CheckStrings( dataArray, "AppendRowStringMatrix" );   // 30.11.26: Texte vorhanden und nicht zu lang
             // erste freie Zeile unter dem Datenrechteck ( 27.11.26: vorher SpecialCells( xlCellTypeLastCell ),
             // das merkt sich die frühere letzte Zeile auch nach dem Löschen )
             NextFreeRow( out int startRow, out int startCol );
@@ -1524,6 +1603,7 @@ namespace DbaseFrame
         /// <param name="dataArray">string array ( eine Zeile )</param>
         public void AppendRowStringField(string[] dataArray)
         {
+            CheckStrings( dataArray, "AppendRowStringField" );   // 30.11.26: Texte vorhanden und nicht zu lang
             // erste freie Zeile unter dem Datenrechteck ( 27.11.26: vorher SpecialCells( xlCellTypeLastCell ),
             // das merkt sich die frühere letzte Zeile auch nach dem Löschen )
             NextFreeRow( out int startRow, out int startCol );
@@ -1542,7 +1622,7 @@ namespace DbaseFrame
 
             // ein eindimensionales Feld schreibt Excel als eine Zeile ( keine Umsetzung nötig )
             workbookChanged = true;   // 28.11.26: ExcelInteropQuit speichert dann
-            worksheet.Range[xDim1 + yDim1, xDim2 + yDim1].Value2 = dataArray;
+            worksheet.Range[xDim1 + yDim1, xDim2 + yDim1].Value2 = ExcelTexts( dataArray );
 
         } // end: AppendRowStringField
 
@@ -1917,6 +1997,7 @@ namespace DbaseFrame
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben, false = Dialog abgebrochen, nichts geschrieben</returns>
         /// <exception cref="InvalidOperationException">keine Texte zum Schreiben, oder das Ziel ist die geöffnete Mappe</exception>
+        /// <exception cref="ArgumentException">ein Text ist länger als 'maxCellLength'</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteStringsToNewTarget( string newFileTarget = "", string newTableName = "newStrings", bool overwrite = false )
         {
@@ -2008,7 +2089,7 @@ namespace DbaseFrame
             if ( !useHeader || ( colCount == 0 ) || ( kopf.Length != colCount ) )
                 return ( 1 );
             // ein eindimensionales Feld schreibt Excel als eine Zeile ( wie AppendRowStringField )
-            sheet.Range[ "A1", GetColumnFromNumber( colCount ) + "1" ].Value2 = kopf;
+            sheet.Range[ "A1", GetColumnFromNumber( colCount ) + "1" ].Value2 = ExcelTexts( kopf );
             return ( 2 );
 
         }   // Ende: int WriteHeaderRow
