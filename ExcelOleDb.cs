@@ -71,9 +71,10 @@ namespace DbaseFrame
         ///           Tabellenname vor dem Dialog geprüft ( CheckTableName, Regeln gemessen ), CREATE TABLE übersetzt;
         ///           neues Feld writtenTableName: Name der geschriebenen Tabelle, wie GetTableName / GetSheetName ihn liefert
         ///           28.11.26 ( 2 ): GetTableName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetTableCount
-        /// 30.11.26: WriteListDoubleToNewTarget meldet NaN / Unendlich ( ExcelOleDb.CheckFinite, wie ExcelInterop )
+        /// 30.11.26: WriteListDoubleToNewTarget meldet NaN / Unendlich ( ExcelOleDb.CheckFinite, wie ExcelInterop );
+        ///           Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich; auch AccessOleDb )
         /// </summary>
-        Version version = new Version( "1.1.0" );
+        Version version = new Version( "1.1.1" );
 
         // Connect to the Excel file
         /// <summary>
@@ -762,7 +763,8 @@ namespace DbaseFrame
                     if ( t.Equals( "FALSCH", StringComparison.OrdinalIgnoreCase ) || t.Equals( "FALSE", StringComparison.OrdinalIgnoreCase ) )
                         return ( true );   // 0
                     return ( double.TryParse( t, System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.CurrentCulture, out zahl ) );
+                        System.Globalization.CultureInfo.CurrentCulture, out zahl )
+                        && !double.IsNaN( zahl ) && !double.IsInfinity( zahl ) );   // 30.11.26: "NaN", "∞", "1E999" sind keine Zahl
                 case IConvertible sonst:
                     zahl = sonst.ToDouble( System.Globalization.CultureInfo.CurrentCulture );   // decimal, int, ...
                     return ( true );

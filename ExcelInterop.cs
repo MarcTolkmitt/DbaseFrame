@@ -39,7 +39,7 @@ namespace DbaseFrame
     {
         /// <summary>
         /// created on: 30.06.25
-        /// last edit: 28.11.26
+        /// last edit: 30.11.26
         /// Now since Visual Studio Pro i can use the Interop library
         /// 27.11.26: Lesefunktionen repariert ( ReadTypes, ReadStrings, ReadDoubles, je auch für einen Bereich:
         ///           Blatt, Value2, Index ab 0, X = Spalte / Y = Zeile, Bereichsprüfung ), Kopfzeile in 'headers'
@@ -77,8 +77,9 @@ namespace DbaseFrame
         ///           SelectOrCreateSheet ( Blatt je Routine, Kopfzeile ), InsertRowTop ( neueste Zeile oben, Datum als
         ///           Excel-Datum ); die Mappe darf dafür bis zum Ende offen bleiben, ExcelInteropQuit erst zum Schluss
         ///           28.11.26 ( 2 ): GetSheetName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetSheetCount; ohne geöffnete Mappe InvalidOperationException ( CheckOpen ) statt NullReferenceException
+        /// 30.11.26: Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich )
         /// </summary>
-        Version version = new Version( "1.0.9" );
+        Version version = new Version( "1.1.0" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -1149,7 +1150,7 @@ namespace DbaseFrame
                     if ( string.IsNullOrWhiteSpace( text ) )
                         return ( true );   // leer: Standardwert 0
                     return ( double.TryParse( text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture,
-                        out zahl ) );
+                        out zahl ) && !double.IsNaN( zahl ) && !double.IsInfinity( zahl ) );   // 30.11.26: "NaN", "∞", "1E999" sind keine Zahl
                 default:
                     return ( true );       // leer ( null ) oder Excel-Fehler: 0
             }   // Ende: je nach Typ des Zellwerts
