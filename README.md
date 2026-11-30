@@ -1,4 +1,4 @@
-available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.0.8**, state 27.11.2026, **Update 28.11.2026: 1.0.9**; see chapter 5 for the current behaviour ).
+available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.0.8**, state 27.11.2026, **Update 28.11.2026: 1.0.9**, **Update 30.11.2026: 1.1.9**; see chapter 5 for the current behaviour ).
 
 
 
@@ -90,6 +90,7 @@ An example procedure for testing the class is given here.
 6. **'write the read double-list into a new file'** will create a new file with the data in it.
 7. **'write the read string-list into a new file'** will do the same for the read string values.
    **Update 27.11.2026:** both report the result ( written / nothing written ), a cancelled dialog writes nothing, and with headers the read column names become the column names of the new table.
+   **Update 30.11.2026:** the menu also has **'read the chosen table as List of types'**: the .NET type of every cell.
 
 The demo is using one instance of the **'ExcelOleDb'** class for the whole show. While i use internally lists for the read data you easily can use arrays as they are sort of ambiguous towards each other.
 
@@ -184,7 +185,7 @@ The try/catch-block is needed at the beginning when opening the file ( **update 
                 Console.WriteLine( "not opened: " + excel.lastError );
                 excel.ExcelInteropQuit( );
                 return;
-            }
+            }       
 ```
 
 Like before you can read the contents of the excel file as type-, string- or double into the classes internal fields but this time i use 2d arrays. For the safety every cell needs to be checked if the type is the correct one. **Update 27.11.2026:** all values of the data rectangle are fetched with **one** access ( 2000 x 5 cells: 110 ms instead of 23 s cell by cell ) and checked afterwards one by one. The arrays are **Matrix( x, y ) = point( x, y )**: first index column, second index row; Excel's own order [ row, column ] is only used at the hand-over.
@@ -235,6 +236,20 @@ In writing the data to an excel workbook the strength of the interop classes can
 New in `ExcelInterop` for log files: `OpenOrCreateWorkbook( firstSheetName )` opens the workbook for writing or creates it, `SelectOrCreateSheet( name, header )` selects or creates one sheet per routine ( a new or empty sheet gets the header row ), `InsertRowTop( values )` inserts the newest row directly below the header: `DateTime` values become Excel dates ( dd.mm.yy hh:mm:ss ), texts stay texts ( a text like "=NOW()" is not executed as a formula ). The workbook may stay open for many entries; save with `SaveWorkbook( )` and call `ExcelInteropQuit( )` at the end.
 
 Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ).
+
+**Update 30.11.2026 ( package 1.1.9: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
+
+- **Writing with OleDb:** NaN or infinity gives an 'ArgumentException' ( before: Excel stored an empty cell, Access the NaN ). Rows of different length or a missing row give an 'ArgumentException' ( before: the surplus values were lost ). A null text becomes empty in both classes.
+- **Reading numbers ( all classes ):** the texts 'NaN', '∞' or '1E999' are not numbers.
+- **'ExcelInterop' texts:** more than 32767 characters ( 'maxCellLength' ) give an 'ArgumentException' ( before: cut off ); a leading apostrophe stays part of the text ( before: lost ).
+- **'InsertRowTop':** everything is checked before the row is inserted: float NaN, dates before 1900 and types Excel cannot store ( e.g. TimeSpan, Guid ) give an 'ArgumentException'; a char is a text.
+- **'ExcelInteropQuit'** always releases everything, even if Excel has died. If own changes could not be saved, it throws an 'IOException' afterwards ( before: no message and Excel kept running ).
+- **'OpenWorkbook'** with a workbook still open closes that one first and saves its own changes; if that fails, it stays open and the return value is false.
+- **'NewSheet'** checks the name before it adds the sheet. 'Write…ToNewTarget' needs a running Excel ( not after 'ExcelInteropQuit' ). 'SaveWorkbook' and 'SaveWorkbookAs' without an open workbook return false, they do not throw.
+
+Known limits ( measured ): 'ExcelOleDb' stores numbers with 15 digits ( 1/3 comes back slightly different, double.MaxValue as 0 ); 'AccessOleDb' is exact, 'ExcelInterop' too except the smallest numbers ( double.Epsilon becomes 0 ). New files are always .xlsx or .accdb: other endings ( .xls, .xlsb, .csv, .txt, .mdb ) either fail or get that content under the wrong ending, and 'ExcelOleDb' needs the ending .xlsx in the name. A semicolon in the file name does not work with OleDb, it does with 'ExcelInterop'. 'new ExcelOleDb( )' without a name opens 'Parable_Demo.xlsx' of the working directory without header row, although 'useHeader' is true. A text of 32766 or 32767 characters as the only cell of a write gives Excel's own error. Excel may take some seconds to end. The `netstandard2.0` build of 'ExcelInterop' behaved the same under .NET 6 in all these tests.
+
+Versions: 'ExcelInterop' 1.1.7, 'ExcelOleDb' 1.1.2, 'AccessOleDb' 1.1.1. The file 'LICENSE.txt' ( GPL ) was removed, the license is Apache 2.0.
 
 ### <u>6.Donations</u>
 

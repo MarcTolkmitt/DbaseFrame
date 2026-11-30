@@ -83,9 +83,10 @@ namespace DbaseFrame
         ///           ExcelInteropQuit räumt immer auf ( auch wenn Excel gestorben ist ), verlorene Änderungen → IOException;
         ///           OpenWorkbook schließt eine noch offene Mappe zuerst und speichert eigene Änderungen ( vorher verloren );
         ///           ohne laufendes Excel bzw. ohne Mappe klare Meldung statt NullReferenceException ( CheckExcel, SaveWorkbook, SaveWorkbookAs );
-        ///           NewSheet prüft den Namen vor dem Anlegen ( vorher blieb bei einem Fehler das neue Blatt stehen )
+        ///           NewSheet prüft den Namen vor dem Anlegen ( vorher blieb bei einem Fehler das neue Blatt stehen );
+        ///           Kommentar von GetColumnFromNumber berichtigt
         /// </summary>
-        Version version = new Version( "1.1.6" );
+        Version version = new Version( "1.1.7" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -382,7 +383,7 @@ namespace DbaseFrame
         /// <summary>
         /// Converts a column number to its corresponding Excel column name.
         /// </summary>
-        /// <param name="col = number of the column"></param>
+        /// <param name="col">number of the column, 1 = A</param>
         /// <returns>string: Excel column name</returns>
         public string GetColumnFromNumber( int col )
         {
