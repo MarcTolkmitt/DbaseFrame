@@ -78,9 +78,10 @@ namespace DbaseFrame
         ///           Excel-Datum ); die Mappe darf dafür bis zum Ende offen bleiben, ExcelInteropQuit erst zum Schluss
         ///           28.11.26 ( 2 ): GetSheetName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetSheetCount; ohne geöffnete Mappe InvalidOperationException ( CheckOpen ) statt NullReferenceException
         /// 30.11.26: Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich );
-        ///           Texte über maxCellLength Zeichen werden gemeldet ( vorher still gekürzt ), führendes ' bleibt erhalten ( ExcelText )
+        ///           Texte über maxCellLength Zeichen werden gemeldet ( vorher still gekürzt ), führendes ' bleibt erhalten ( ExcelText );
+        ///           InsertRowTop meldet float-NaN, Datum vor 1900 und nicht speicherbare Typen vor dem Einfügen, char ist Text
         /// </summary>
-        Version version = new Version( "1.1.1" );
+        Version version = new Version( "1.1.2" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -890,7 +891,7 @@ namespace DbaseFrame
         /// </summary>
         /// <param name="values">the cells of the new row from column A</param>
         /// <param name="headerRows">rows kept on top, e.g. 1 for one header row; 0 = insert in row 1</param>
-        /// <exception cref="ArgumentException">no values, negative headerRows, or a number that is NaN / infinite</exception>
+        /// <exception cref="ArgumentException">no values, negative headerRows, a number that is NaN / infinite, a date before 1900, a text longer than maxCellLength - 1, or a type Excel cannot store ( nothing inserted )</exception>
         public void InsertRowTop( object?[] values, int headerRows = 1 )
         {
             // die Daten haben zu passen: vor dem Schreiben prüfen ( nichts halb geschrieben )
@@ -905,6 +906,8 @@ namespace DbaseFrame
                 object? wert = values[ x ];
                 if ( wert is DateTime zeit )
                 {   // Datum als Excel-Zahl, Format folgt unten
+                    if ( zeit.Year < 1900 )   // 30.11.26: kennt Excel nicht ( vorher 0 oder negative Zahl )
+                        throw new ArgumentException( $"ExcelInterop.InsertRowTop: Wert {x + 1} ist ein Datum vor 1900 ( {zeit} ), das kann Excel nicht speichern." );
                     zeile[ 0, x ] = zeit.ToOADate( );
                     istDatum[ x ] = true;
                 }
@@ -916,6 +919,12 @@ namespace DbaseFrame
                         throw new ArgumentException( $"ExcelInterop.InsertRowTop: Text {x + 1} hat {text.Length} Zeichen, höchstens {maxCellLength - 1} sind möglich." );
                     zeile[ 0, x ] = ( text.Length == 0 ) ? null : "'" + text;
                 }
+                else if ( ( wert is float kurz ) && ( float.IsNaN( kurz ) || float.IsInfinity( kurz ) ) )   // 30.11.26: vorher #ZAHL!
+                    throw new ArgumentException( $"ExcelInterop.InsertRowTop: Wert {x + 1} ist keine endliche Zahl ( {kurz} )." );
+                else if ( wert is char zeichen )   // 30.11.26: ein Zeichen ist Text ( vorher sein Zahlcode )
+                    zeile[ 0, x ] = "'" + zeichen;
+                else if ( ( wert != null ) && !( wert is IConvertible ) )   // 30.11.26: vorher roher Fehler nach dem Einfügen, Leerzeile blieb
+                    throw new ArgumentException( $"ExcelInterop.InsertRowTop: Wert {x + 1} hat den Typ {wert.GetType( )}, möglich sind Zahl, Text, bool, DateTime und null." );
                 else
                     zeile[ 0, x ] = wert;
             }   // Ende: je Zelle umsetzen
