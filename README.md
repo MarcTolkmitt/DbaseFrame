@@ -1,4 +1,4 @@
-available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.1.12**, state 30.11.2026; see chapter 5 for the current behaviour ).
+available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.1.13**, state 30.11.2026; see chapter 5 for the current behaviour ).
 
 
 
@@ -77,7 +77,7 @@ Second problem for correctness is the produced table from writing is seen in Exc
 
 I will let this code stay as good example but only for the interest. You could use it as dirty version of data management but **Interop** there and many people have the Office suite via their OneDrive like i do. 
 
-## <u>2.1 demoprogram's menu 'OleDb Excel'</u>
+### <u>2.1 demoprogram's menu 'OleDb Excel'</u>
 
 An example procedure for testing the class is given here.
 
@@ -87,10 +87,10 @@ An example procedure for testing the class is given here.
 4. **'read chosen table as List of string[]'** will read any cell of the table as a 'string'.
 5. **'read the chosen table as List of double[]'** will read the cells as double if they are of that type or you will see a 0 ( standard initialization ). Good for buffering data in with no exception.
    **Update 27.11.2026:** the data have to fit now: empty cells give 0, TRUE/FALSE 1/0, a number as text ( "1,5" ) is converted, but any other text gives an error message with row and column. Before, text was silently 0.
-6. **'write the read double-list into a new file'** will create a new file with the data in it.
-7. **'write the read string-list into a new file'** will do the same for the read string values.
+6. **'write the read double-list to a new file'** will create a new file with the data in it.
+7. **'write the read string-list to a new file'** will do the same for the read string values.
    **Update 27.11.2026:** both report the result ( written / nothing written ), a cancelled dialog writes nothing, and with headers the read column names become the column names of the new table.
-   **Update 30.11.2026:** the menu also has **'read the chosen table as List of types'**: the .NET type of every cell.
+   **Update 30.11.2026:** the menu also has **'read the column names of every table'** and **'read the chosen table as List of types'** ( the .NET type of every cell ).
 
 The demo is using one instance of the **'ExcelOleDb'** class for the whole show. While i use internally lists for the read data you easily can use arrays as they are sort of ambiguous towards each other.
 
@@ -121,7 +121,7 @@ Writing is a different situation, as SQL demands a name for every column in your
 
 I personally have enough with pushing an array into an Excel spreadsheet - one table in one file. Always a clean file for the data. If you need more versatility in writing and updating tables in a file ask for it and maybe i can come up with something.
 
-### <u>3. Access with OleDb is even worse</u>
+## <u>3. Access with OleDb is even worse</u>
 
 **Standard disclaimer ( updated 27.11.2026 ): writing with OleDb works for <u>simple</u> tables only – one table in a <u>new</u> file, numbers and texts up to 255 characters. For anything else ( updating existing tables, formats, several tables ) use <u>Interop</u>.**
 
@@ -143,7 +143,7 @@ For completeness i let the stuff stay here.
 
 
 
-### <u>4. Excel Interop</u>
+## <u>4. Excel Interop</u>
 
 With my Visual Studio Pro i am now allowed to use the interop functionality. As i have the One Drive Personal the usage of Office is part of my system. Something to keep in mind wondering about the why i want to use interop exclusively in the future.
 
@@ -168,7 +168,7 @@ later you can have your fields in the program:
 		Microsoft.Office.Interop.Excel.Worksheet worksheet;
 ```
 
-### <u>4.1 my inplementation</u>
+### <u>4.1 my implementation</u>
 
 ... is prepared differently than the former parts of this project. 
 
@@ -202,7 +202,7 @@ In writing the data to an excel workbook the strength of the interop classes can
 
 
 
-### <u>5. State 30.11.2026 ( package 1.1.12 )</u>
+## <u>5. State 30.11.2026 ( package 1.1.13 )</u>
 
 **The data have to fit, otherwise there is an error message** – nothing is bent silently:
 
@@ -235,9 +235,9 @@ In writing the data to an excel workbook the strength of the interop classes can
 
 New in `ExcelInterop` for log files: `OpenOrCreateWorkbook( firstSheetName )` opens the workbook for writing or creates it, `SelectOrCreateSheet( name, header )` selects or creates one sheet per routine ( a new or empty sheet gets the header row ), `InsertRowTop( values )` inserts the newest row directly below the header: `DateTime` values become Excel dates ( dd.mm.yy hh:mm:ss ), texts stay texts ( a text like "=NOW()" is not executed as a formula ). The workbook may stay open for many entries; save with `SaveWorkbook( )` and call `ExcelInteropQuit( )` at the end.
 
-Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ).
+Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ); `SaveWorkbook` and `SaveWorkbookAs` return false instead ( update 30.11.2026 ).
 
-**Update 30.11.2026 ( package 1.1.12: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
+**Update 30.11.2026 ( package 1.1.13: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
 
 - **Writing with OleDb:** NaN or infinity gives an 'ArgumentException' ( before: Excel stored an empty cell, Access the NaN ). Rows of different length or a missing row give an 'ArgumentException' ( before: the surplus values were lost ). A null text becomes empty in both classes.
 - **Reading numbers ( all classes ):** the texts 'NaN', '∞' or '1E999' are not numbers.
@@ -251,19 +251,19 @@ Known limits ( measured ): 'ExcelOleDb' stores numbers with 15 digits ( 1/3 come
 
 Versions: 'ExcelInterop' 1.1.7, 'ExcelOleDb' 1.1.2, 'AccessOleDb' 1.1.1. The file 'LICENSE.txt' ( GPL ) was removed, the license is Apache 2.0. The window of the demo program is now called 'DbaseFrame-Demo'.
 
-### <u>6.Donations</u>
+## <u>6.Donations</u>
 
 You can if you want donate to me for the **GitHub content**. I always can use it, thank you.
 
 https://www.paypal.com/ncp/payment/QBF7E2ZG4J8NU
 
-### <u>7. Appendix</u>
+## <u>7. Appendix</u>
 
 The tests behind this package and what they are good for. They are small console programs ( and one script that clicks through the demo program ), kept outside of this repository. State 30.11.2026, measured with Windows 11, Excel 16, the ACE driver, .NET 10 and .NET 6. A test program prints one line per measured result; a run is compared **line by line** with an earlier run or with fixed expected values. File paths are left out of the comparison.
 
 ### <u>7.1 regression: did anything change that should not change?</u>
 
-Purpose: the changes of 30.11.2026 ( chapter 5 ) must not change the normal behaviour. The same test files are read, counted and written with the old package 1.0.9 and with the new build 1.1.11 ( 1.1.12 changes only this README ). Every unplanned difference would be an error.
+Purpose: the changes of 30.11.2026 ( chapter 5 ) must not change the normal behaviour. The same test files are read, counted and written with the old package 1.0.9 and with the new build 1.1.11 ( 1.1.12 and 1.1.13 change only this README ). Every unplanned difference would be an error.
 
 |Test|What it checks and why|Lines 1.0.9 / new|Differences|
 |-|-|-|-|
