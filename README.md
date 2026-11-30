@@ -1,4 +1,4 @@
-available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.0.8**, state 27.11.2026, **Update 28.11.2026: 1.0.9**, **Update 30.11.2026: 1.1.10**; see chapter 5 for the current behaviour ).
+available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.0.8**, state 27.11.2026, **Update 28.11.2026: 1.0.9**, **Update 30.11.2026: 1.1.11**; see chapter 5 for the current behaviour ).
 
 
 
@@ -237,7 +237,7 @@ New in `ExcelInterop` for log files: `OpenOrCreateWorkbook( firstSheetName )` op
 
 Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ).
 
-**Update 30.11.2026 ( package 1.1.10: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
+**Update 30.11.2026 ( package 1.1.11: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
 
 - **Writing with OleDb:** NaN or infinity gives an 'ArgumentException' ( before: Excel stored an empty cell, Access the NaN ). Rows of different length or a missing row give an 'ArgumentException' ( before: the surplus values were lost ). A null text becomes empty in both classes.
 - **Reading numbers ( all classes ):** the texts 'NaN', '∞' or '1E999' are not numbers.
@@ -257,5 +257,54 @@ You can if you want donate to me for the **GitHub content**. I always can use it
 
 https://www.paypal.com/ncp/payment/QBF7E2ZG4J8NU
 
+### <u>7. Appendix</u>
 
+The tests behind this package and what they are good for. They are small console programs ( and one script that clicks through the demo program ), kept outside of this repository. State 30.11.2026, measured with Windows 11, Excel 16, the ACE driver, .NET 10 and .NET 6. A test program prints one line per measured result; a run is compared **line by line** with an earlier run or with fixed expected values. File paths are left out of the comparison.
 
+### <u>7.1 regression: did anything change that should not change?</u>
+
+Purpose: the changes of 30.11.2026 ( chapter 5 ) must not change the normal behaviour. The same test files are read, counted and written with the old package 1.0.9 and with the new build. Every unplanned difference would be an error.
+
+|Test|What it checks and why|Lines 1.0.9 / new|Differences|
+|-|-|-|-|
+|OleDbTest|'ExcelOleDb' reads all test files, also the damaged ones: table names, counting, column names, texts, numbers, types, error messages. The ACE driver guesses and renames silently, so its results are written down once and compared afterwards.|136 / 136|0|
+|InteropTest|'ExcelInterop' reads the same files through Excel itself: sheets in Excel's order, header rows, wrong numbers, text instead of a number with its cell address, damaged files without a hanging question.|123 / 123|0|
+|MenueTest|the column names of every table and sheet exactly as the demo menus show them, also compared with the expected values: all three classes have to count and name in the same way as documented.|32 / 32|0|
+|NamenTest|29 table names ( empty, too long, forbidden characters, spaces ... ) for Excel and Access: an invalid name is refused before a file is created, and 'writtenTableName' is the name that is really found in the file.|65 / 65|0|
+
+Counter-check: one line of a run was changed on purpose and the comparison found it.
+
+### <u>7.2 writing: is the old file safe?</u>
+
+|Test|What it checks and why|Result|
+|-|-|-|
+|PunktLTest|writing new files with all three classes: no data, target missing / existing / locked / write protected, with and without 'overwrite', target = opened workbook, invalid names. An existing file must only be replaced after a successful write; on every error it stays unchanged and no temporary file is left.|65 of 65|
+|HRueckblick|two rare moments: the target gets locked between checking and replacing, and a folder where no file may be created. The message has to name the reason and the old file has to survive.|all as expected|
+|QuitTest|'ExcelInteropQuit' saves own changes and nothing else: reading only, appending with and without saving, read only, a failed check, a workbook with =NOW( ). The file is compared by its content before and after.|6 of 6|
+
+### <u>7.3 final check: what happens at the limits?</u>
+
+Purpose: find out what the classes do with data that do not fit, before somebody loses data silently. The program only measures, without expected values; every case was measured before and after a change, so it is visible what the change does and that nothing else moved.
+
+|Test|What it checks and why|Result|
+|-|-|-|
+|AbschlussTest|28 cases, each with a time limit and a count of the Excel processes: NaN and infinity, null, rows of different length, file endings, special characters in file names, exactness of numbers, very long texts, leading apostrophe, value types of 'InsertRowTop', Excel killed while a workbook is open, saving that fails, a second 'OpenWorkbook', sheet names. An invisible Excel that keeps running or asks a question nobody sees would hang a program.|no hanging, no Excel process left; results in chapter 5|
+|AbschlussTest, .NET 6|the 'ExcelInterop' cases again with the `netstandard2.0` build: the core for older environments has to behave like the normal build.|369 of 369 lines equal|
+
+### <u>7.4 the core for older environments ( .NET 6, `netstandard2.0` )</u>
+
+|Test|What it checks and why|Result|
+|-|-|-|
+|LogTest|the log functions: create the workbook, one sheet per routine, header row, newest row on top, date and time as Excel dates, a text like "=NOW()" stays a text. The result is checked in the xlsx file itself.|22 of 22|
+|AngleichTest|wrong table numbers and a workbook that is not open give an understandable exception in every function.|15 of 15|
+|Ns20Test|reading and writing with Excel in an environment without a user interface.|7 of 7|
+
+### <u>7.5 the demo program</u>
+
+|Test|What it checks and why|Result|
+|-|-|-|
+|click test|a script clicks through the menus 'OleDb Excel' and 'Interop Excel' like a user: file dialogs ( also cancelled ), table choice, reading, writing, replacing a file with yes and no. Files are compared before and after: changed only if they should be. At the end the program has to close and no Excel may be left.|51 of 51 steps and checks, same as in 1.0.9 ( run before the last changes: license headers, window title, README )|
+
+Counting the Excel processes needs patience: Excel took up to 7 seconds to end, counting too early looks like an error.
+
+**Not covered:** the menu 'OleDb Access' is not clicked by the script ( its functions are tested by the console programs ), other languages than German Windows and Excel, other versions of Excel.
