@@ -82,9 +82,10 @@ namespace DbaseFrame
         ///           InsertRowTop meldet float-NaN, Datum vor 1900 und nicht speicherbare Typen vor dem Einfügen, char ist Text;
         ///           ExcelInteropQuit räumt immer auf ( auch wenn Excel gestorben ist ), verlorene Änderungen → IOException;
         ///           OpenWorkbook schließt eine noch offene Mappe zuerst und speichert eigene Änderungen ( vorher verloren );
-        ///           ohne laufendes Excel bzw. ohne Mappe klare Meldung statt NullReferenceException ( CheckExcel, SaveWorkbook, SaveWorkbookAs )
+        ///           ohne laufendes Excel bzw. ohne Mappe klare Meldung statt NullReferenceException ( CheckExcel, SaveWorkbook, SaveWorkbookAs );
+        ///           NewSheet prüft den Namen vor dem Anlegen ( vorher blieb bei einem Fehler das neue Blatt stehen )
         /// </summary>
-        Version version = new Version( "1.1.5" );
+        Version version = new Version( "1.1.6" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -825,14 +826,22 @@ namespace DbaseFrame
         /// </summary>
         /// <param name="sheetName"></param>
         /// <returns>the number of the new sheet, 0-basiert</returns>
+        /// <exception cref="ArgumentException">invalid or existing sheet name ( no sheet is added )</exception>
         public int NewSheet( string sheetName = "" )
         {
             // ans Ende anhängen ( 27.11.26: vorher vor dem aktiven Blatt, Rückgabe ab 1, leerer Name = Fehler )
             CheckOpen( "NewSheet" );
             Excel.Sheets sheetsList = workbook.Worksheets;
-            workbookChanged = true;
+            if ( !string.IsNullOrWhiteSpace( sheetName ) )
+            {   // 30.11.26: Namen vor dem Anlegen prüfen ( vorher blieb bei einem Fehler das neue Blatt stehen )
+                CheckSheetName( sheetName, "NewSheet" );
+                foreach ( Excel.Worksheet blatt in sheetsList )
+                    if ( string.Equals( blatt.Name, sheetName, StringComparison.OrdinalIgnoreCase ) )
+                        throw new ArgumentException( $"ExcelInterop.NewSheet: das Blatt '{sheetName}' gibt es schon." );
+            }   // Ende: Namen vor dem Anlegen prüfen
             Excel.Worksheet newSheet =
                 (Excel.Worksheet)sheetsList.Add( After: sheetsList[ sheetsList.Count ] );
+            workbookChanged = true;
             if ( !string.IsNullOrWhiteSpace( sheetName ) )
                 newSheet.Name = sheetName;
 
@@ -1039,8 +1048,9 @@ namespace DbaseFrame
         /// <exception cref="ArgumentException">ungültiger Name</exception>
         static void CheckSheetName( string name, string funktion )
         {
-            if ( string.IsNullOrWhiteSpace( name ) || ( name.Length > 31 ) || ( name.IndexOfAny( new[ ] { ':', '\\', '/', '?', '*', '[', ']' } ) >= 0 ) )
-                throw new ArgumentException( $"ExcelInterop.{funktion}: ungültiger Blattname '{name}' ( 1 bis 31 Zeichen, keines von : \\ / ? * [ ] )." );
+            if ( string.IsNullOrWhiteSpace( name ) || ( name.Length > 31 ) || ( name.IndexOfAny( new[ ] { ':', '\\', '/', '?', '*', '[', ']' } ) >= 0 )
+                || ( name[ 0 ] == '\'' ) || ( name[ name.Length - 1 ] == '\'' ) )
+                throw new ArgumentException( $"ExcelInterop.{funktion}: ungültiger Blattname '{name}' ( 1 bis 31 Zeichen, keines von : \\ / ? * [ ], kein ' am Anfang oder Ende )." );
 
         }   // Ende: void CheckSheetName
 
