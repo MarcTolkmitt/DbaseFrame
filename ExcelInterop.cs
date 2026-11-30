@@ -79,9 +79,10 @@ namespace DbaseFrame
         ///           28.11.26 ( 2 ): GetSheetName wirft bei ungültiger Nummer ArgumentOutOfRangeException ( vorher leer ), neu GetSheetCount; ohne geöffnete Mappe InvalidOperationException ( CheckOpen ) statt NullReferenceException
         /// 30.11.26: Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich );
         ///           Texte über maxCellLength Zeichen werden gemeldet ( vorher still gekürzt ), führendes ' bleibt erhalten ( ExcelText );
-        ///           InsertRowTop meldet float-NaN, Datum vor 1900 und nicht speicherbare Typen vor dem Einfügen, char ist Text
+        ///           InsertRowTop meldet float-NaN, Datum vor 1900 und nicht speicherbare Typen vor dem Einfügen, char ist Text;
+        ///           ExcelInteropQuit räumt immer auf ( auch wenn Excel gestorben ist ), verlorene Änderungen → IOException
         /// </summary>
-        Version version = new Version( "1.1.2" );
+        Version version = new Version( "1.1.3" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -209,6 +210,7 @@ namespace DbaseFrame
         /// SaveWorkbook / SaveWorkbookAs ( Write…, AppendRow…, CleanSheet, SetSheetName, NewSheet ) and it was not
         /// opened with readOnly = true. Reading alone never saves ( since package 1.0.9 ).
         /// </summary>
+        /// <exception cref="IOException">own changes could not be saved ( e.g. Excel has died ); everything is released anyway</exception>
         public void ExcelInteropQuit()
         {
             /* Alle festgehaltenen COM-Objekte freigeben, sonst läuft Excel nach dem Programmende weiter:
@@ -224,11 +226,25 @@ namespace DbaseFrame
                 worksheet = null!;
             }   // Ende: gewähltes Blatt freigeben
 
+            COMException? verloren = null;   // 30.11.26: eigene Änderungen ließen sich nicht speichern
             // Optional: Workbook schließen
             if (workbook != null)
             {
                 // nur gelesen: nichts speichern, die Datei bleibt unverändert ( 27.11.26: vorher immer gespeichert )
-                workbook.Close(SaveChanges: !readOnly && workbookChanged);   // 28.11.26: nur nach eigener Änderung
+                try
+                {   // 30.11.26: ohne unsichtbare Rückfragen; ein Fehler hält das Aufräumen nicht auf ( vorher blieb alles hängen )
+                    excelApp.DisplayAlerts = false;
+                    if ( !readOnly && workbookChanged )   // 28.11.26: nur nach eigener Änderung
+                        workbook.Save();
+                    workbook.Close(SaveChanges: false);
+                }
+                catch ( COMException comEx )
+                {   // Excel ist schon beendet oder das Speichern scheitert
+                    if ( !readOnly && workbookChanged )
+                        verloren = comEx;
+                    lastError = ( verloren != null ? "Änderungen beim Beenden nicht gespeichert: " : "Excel war beim Beenden nicht erreichbar: " )
+                        + $"{fileName}\n" + comEx.Message;
+                }   // Ende: Excel ist schon beendet oder das Speichern scheitert
                 workbookChanged = false;
                 Marshal.ReleaseComObject(workbook);
                 workbook = null!;
@@ -238,7 +254,14 @@ namespace DbaseFrame
             // Excel beenden
             if (excelApp != null)
             {
-                excelApp.Quit();
+                try
+                {
+                    excelApp.DisplayAlerts = false;
+                    excelApp.Quit();
+                }
+                catch ( COMException )
+                {   // 30.11.26: Excel ist schon beendet
+                }   // Ende: Excel ist schon beendet
                 Marshal.ReleaseComObject(excelApp);
                 excelApp = null!;
             }
@@ -247,6 +270,9 @@ namespace DbaseFrame
             GC.WaitForPendingFinalizers();
             GC.Collect();
             GC.WaitForPendingFinalizers();
+            // erst nach dem Aufräumen melden ( 30.11.26 ), ein zweiter Aufruf tut dann nichts
+            if ( verloren != null )
+                throw new IOException( "ExcelInterop.ExcelInteropQuit: " + lastError, verloren );
 
         }   // end: ExcelInteropQuit
 
