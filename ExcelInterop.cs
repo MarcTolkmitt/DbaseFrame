@@ -80,9 +80,10 @@ namespace DbaseFrame
         /// 30.11.26: Text "NaN", "∞", "1E999" ist keine Zahl ( TryCellNumber, vorher NaN / Unendlich );
         ///           Texte über maxCellLength Zeichen werden gemeldet ( vorher still gekürzt ), führendes ' bleibt erhalten ( ExcelText );
         ///           InsertRowTop meldet float-NaN, Datum vor 1900 und nicht speicherbare Typen vor dem Einfügen, char ist Text;
-        ///           ExcelInteropQuit räumt immer auf ( auch wenn Excel gestorben ist ), verlorene Änderungen → IOException
+        ///           ExcelInteropQuit räumt immer auf ( auch wenn Excel gestorben ist ), verlorene Änderungen → IOException;
+        ///           OpenWorkbook schließt eine noch offene Mappe zuerst und speichert eigene Änderungen ( vorher verloren )
         /// </summary>
-        Version version = new Version( "1.1.3" );
+        Version version = new Version( "1.1.4" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -438,11 +439,27 @@ namespace DbaseFrame
 
         /// <summary>
         /// Opens a workbook with the given file name. Returns true if successful, false otherwise.
-        /// Bei readOnly schreibgeschützt. Setzt 'workbookOpen'.
+        /// Bei readOnly schreibgeschützt. Setzt 'workbookOpen'. Eine noch offene Mappe wird vorher geschlossen, eigene
+        /// Änderungen werden gespeichert; gelingt das nicht, bleibt sie offen ( false, Grund in lastError; 30.11.26 ).
         /// </summary>
         /// <returns>boolean value indicating success or failure</returns>
         public bool OpenWorkbook()
         {
+            if ( ( excelApp != null ) && ( workbook != null ) )
+            {   // 30.11.26: zuerst die noch offene Mappe schließen, eigene Änderungen speichern ( vorher verloren, Excel blieb )
+                if ( !readOnly && workbookChanged && !SaveWorkbook( ) )
+                {   // sie bleibt offen, nichts geht verloren
+                    lastError = "Die offene Mappe ließ sich nicht speichern, deshalb wurde keine andere geöffnet: " + workbook.Name;
+                    return ( false );
+                }   // Ende: sie bleibt offen
+                if ( worksheet != null )
+                    Marshal.ReleaseComObject( worksheet );
+                worksheet = null!;
+                workbook.Close( SaveChanges: false );
+                Marshal.ReleaseComObject( workbook );
+                workbook = null!;
+                sheetNumber = -1;   // die Blattwahl galt der alten Mappe
+            }   // Ende: zuerst die noch offene Mappe schließen
             workbookOpen = false;
             workbookChanged = false;
             if ( excelApp == null )
