@@ -81,9 +81,10 @@ namespace DbaseFrame
         ///           Texte über maxCellLength Zeichen werden gemeldet ( vorher still gekürzt ), führendes ' bleibt erhalten ( ExcelText );
         ///           InsertRowTop meldet float-NaN, Datum vor 1900 und nicht speicherbare Typen vor dem Einfügen, char ist Text;
         ///           ExcelInteropQuit räumt immer auf ( auch wenn Excel gestorben ist ), verlorene Änderungen → IOException;
-        ///           OpenWorkbook schließt eine noch offene Mappe zuerst und speichert eigene Änderungen ( vorher verloren )
+        ///           OpenWorkbook schließt eine noch offene Mappe zuerst und speichert eigene Änderungen ( vorher verloren );
+        ///           ohne laufendes Excel bzw. ohne Mappe klare Meldung statt NullReferenceException ( CheckExcel, SaveWorkbook, SaveWorkbookAs )
         /// </summary>
-        Version version = new Version( "1.1.4" );
+        Version version = new Version( "1.1.5" );
 
         Microsoft.Office.Interop.Excel.Application excelApp = null!;
         Microsoft.Office.Interop.Excel.Workbook workbook = null!;
@@ -548,6 +549,11 @@ namespace DbaseFrame
         /// <returns>Erfolg</returns>
         public bool SaveWorkbook( )
         {
+            if ( workbook == null )
+            {   // 30.11.26: keine Mappe offen ( vorher NullReferenceException ); der Grund in lastError bleibt stehen
+                Console.WriteLine( "SaveWorkbook: keine Mappe geöffnet, nicht gespeichert." );
+                return ( false );
+            }   // Ende: keine Mappe offen
             if ( readOnly )
             {   // nur zum Lesen geöffnet
                 Console.WriteLine( "SaveWorkbook: Mappe ist nur zum Lesen geöffnet, nicht gespeichert." );
@@ -583,6 +589,11 @@ namespace DbaseFrame
         /// <returns>boolean about the success of the operation</returns>
         public bool SaveWorkbookAs( string newFileName )
         {
+            if ( workbook == null )
+            {   // 30.11.26: keine Mappe offen ( vorher NullReferenceException ); der Grund in lastError bleibt stehen
+                Console.WriteLine( "SaveWorkbookAs: keine Mappe geöffnet, nicht gespeichert." );
+                return ( false );
+            }   // Ende: keine Mappe offen
             newFileName = CompleteTargetName( newFileName );
             bool alteRueckfragen = excelApp.DisplayAlerts;
             try
@@ -742,6 +753,20 @@ namespace DbaseFrame
                 + ( string.IsNullOrEmpty( lastError ) ? "." : $" ( {lastError} )." ) );
 
         }   // Ende: void CheckOpen
+
+        /// <summary>
+        /// Prüft, ob Excel läuft ( 30.11.26 ): nach ExcelInteropQuit oder einem gescheiterten Start verständliche
+        /// Ausnahme statt einer NullReferenceException.
+        /// </summary>
+        /// <param name="funktion">aufrufende Funktion für die Meldung</param>
+        /// <exception cref="InvalidOperationException">Excel läuft nicht</exception>
+        void CheckExcel( string funktion )
+        {
+            if ( excelApp == null )
+                throw new InvalidOperationException( $"ExcelInterop.{funktion}: Excel läuft nicht ( nach ExcelInteropQuit oder nicht gestartet )"
+                    + ( string.IsNullOrEmpty( lastError ) ? "." : $": {lastError}" ) );
+
+        }   // Ende: void CheckExcel
 
         /// <summary>
         /// Spaltennamen eines Blatts, ohne die Daten zu übernehmen ( 28.11.26, wie AccessOleDb und ExcelOleDb ).
@@ -1957,13 +1982,14 @@ namespace DbaseFrame
         /// <param name="newTableName">Name des Blatts in der neuen Mappe ( leer = Excels Name )</param>
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben, false = Dialog abgebrochen, nichts geschrieben</returns>
-        /// <exception cref="InvalidOperationException">keine Zahlen zum Schreiben, oder das Ziel ist die geöffnete Mappe</exception>
+        /// <exception cref="InvalidOperationException">keine Zahlen zum Schreiben, Excel läuft nicht, oder das Ziel ist die geöffnete Mappe</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteDoublesToNewTarget( string newFileTarget = "", string newTableName = "newDoubles", bool overwrite = false )
         {
             // die Daten haben zu passen: nur endliche Zahlen ( sonst Fehlermeldung statt #ZAHL! )
             writtenTableName = "";   // ganz oder gar nicht: erst nach gelungenem Schreiben gesetzt ( 28.11.26 )
             CheckFinite( valuesDoubleArray, "WriteDoublesToNewTarget" );
+            CheckExcel( "WriteDoublesToNewTarget" );   // 30.11.26: vor Dialog und Datei
 
             bool perDialog = ( newFileTarget == "" );
             // ohne Namen per Dialog; abgebrochen: nichts schreiben
@@ -2048,7 +2074,7 @@ namespace DbaseFrame
         /// <param name="newTableName">Name des Blatts in der neuen Mappe ( leer = Excels Name )</param>
         /// <param name="overwrite">true = eine vorhandene Zieldatei ohne Rückfrage ersetzen ( nur mit Namen von Bedeutung )</param>
         /// <returns>true = geschrieben, false = Dialog abgebrochen, nichts geschrieben</returns>
-        /// <exception cref="InvalidOperationException">keine Texte zum Schreiben, oder das Ziel ist die geöffnete Mappe</exception>
+        /// <exception cref="InvalidOperationException">keine Texte zum Schreiben, Excel läuft nicht, oder das Ziel ist die geöffnete Mappe</exception>
         /// <exception cref="ArgumentException">ein Text ist länger als 'maxCellLength'</exception>
         /// <exception cref="IOException">Zieldatei vorhanden und nicht freigegeben, oder sie lässt sich nicht ersetzen; die alte bleibt dann unverändert</exception>
         public bool WriteStringsToNewTarget( string newFileTarget = "", string newTableName = "newStrings", bool overwrite = false )
@@ -2056,6 +2082,7 @@ namespace DbaseFrame
             // die Daten haben zu passen: es muss Texte geben, vor dem Dialog prüfen ( wie WriteDoublesToNewTarget )
             writtenTableName = "";   // ganz oder gar nicht: erst nach gelungenem Schreiben gesetzt ( 28.11.26 )
             CheckStrings( valuesStringArray, "WriteStringsToNewTarget" );
+            CheckExcel( "WriteStringsToNewTarget" );   // 30.11.26: vor Dialog und Datei
 
             bool perDialog = ( newFileTarget == "" );
             // ohne Namen per Dialog; abgebrochen: nichts schreiben
