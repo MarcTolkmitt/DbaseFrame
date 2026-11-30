@@ -1,4 +1,4 @@
-available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.0.8**, state 27.11.2026, **Update 28.11.2026: 1.0.9**, **Update 30.11.2026: 1.1.9**; see chapter 5 for the current behaviour ).
+available on nuget.org as package '**DbaseFrame**' ( this README describes package version **1.0.8**, state 27.11.2026, **Update 28.11.2026: 1.0.9**, **Update 30.11.2026: 1.1.10**; see chapter 5 for the current behaviour ).
 
 
 
@@ -237,7 +237,7 @@ New in `ExcelInterop` for log files: `OpenOrCreateWorkbook( firstSheetName )` op
 
 Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ).
 
-**Update 30.11.2026 ( package 1.1.9: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
+**Update 30.11.2026 ( package 1.1.10: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
 
 - **Writing with OleDb:** NaN or infinity gives an 'ArgumentException' ( before: Excel stored an empty cell, Access the NaN ). Rows of different length or a missing row give an 'ArgumentException' ( before: the surplus values were lost ). A null text becomes empty in both classes.
 - **Reading numbers ( all classes ):** the texts 'NaN', '∞' or '1E999' are not numbers.
@@ -249,7 +249,7 @@ Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` 
 
 Known limits ( measured ): 'ExcelOleDb' stores numbers with 15 digits ( 1/3 comes back slightly different, double.MaxValue as 0 ); 'AccessOleDb' is exact, 'ExcelInterop' too except the smallest numbers ( double.Epsilon becomes 0 ). New files are always .xlsx or .accdb: other endings ( .xls, .xlsb, .csv, .txt, .mdb ) either fail or get that content under the wrong ending, and 'ExcelOleDb' needs the ending .xlsx in the name. A semicolon in the file name does not work with OleDb, it does with 'ExcelInterop'. 'new ExcelOleDb( )' without a name opens 'Parable_Demo.xlsx' of the working directory without header row, although 'useHeader' is true. A text of 32766 or 32767 characters as the only cell of a write gives Excel's own error. Excel may take some seconds to end. The `netstandard2.0` build of 'ExcelInterop' behaved the same under .NET 6 in all these tests.
 
-Versions: 'ExcelInterop' 1.1.7, 'ExcelOleDb' 1.1.2, 'AccessOleDb' 1.1.1. The file 'LICENSE.txt' ( GPL ) was removed, the license is Apache 2.0.
+Versions: 'ExcelInterop' 1.1.7, 'ExcelOleDb' 1.1.2, 'AccessOleDb' 1.1.1. The file 'LICENSE.txt' ( GPL ) was removed, the license is Apache 2.0. The window of the demo program is now called 'DbaseFrame-Demo'.
 
 ### <u>6.Donations</u>
 

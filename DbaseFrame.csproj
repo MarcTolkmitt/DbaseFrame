@@ -19,13 +19,13 @@
     <PackageTags>OleDB, Excel, Interop, C#</PackageTags>
     <PackageLicenseFile>Apache.txt</PackageLicenseFile>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
-    <Copyright>Apache</Copyright>
+    <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <!-- Paketnummer: die einzige Stelle ( 27.11.26 ). AssemblyVersion und FileVersion folgen ihr automatisch,
          im Code liefert sie PackageInfo.Version. Gepflegt wie die Klassennummern: bei Änderungen erhöhen,
          höchstens einmal am Tag ( Paketnummer ab 1.0.7; eine schon veröffentlichte Nummer
          braucht für Änderungen eine neue, auch am selben Tag ). -->
-    <Version>1.1.9</Version>
+    <Version>1.1.10</Version>
     <AssemblyTitle>DbaseFrame</AssemblyTitle>
     <!-- 28.11.26: XML-Doku eingeschaltet ( IntelliSense im Paket ), alle Warnungen behoben -->
     <GenerateDocumentationFile>True</GenerateDocumentationFile>

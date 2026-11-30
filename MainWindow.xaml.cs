@@ -1,10 +1,9 @@
 ﻿/* ====================================================================
-   Licensed to the Apache Software Foundation (ASF) under one or more
-   contributor license agreements.  See the NOTICE file distributed with
-   this work for Additional information regarding copyright ownership.
-   The ASF licenses this file to You under the Apache License, Version 2.0
-   (the "License"); you may not use this file except in compliance with
-   the License.  You may obtain a copy of the License at
+   Copyright 2024-2026 Marc Tolkmitt
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
 
        http://www.apache.org/licenses/LICENSE-2.0
 
@@ -30,7 +29,7 @@ namespace DbaseFrame
     {
         /// <summary>
         /// created on: 22.10.24
-        /// last edit: 28.11.26
+        /// last edit: 30.11.26
         /// 27.11.26: Menü "Interop Excel" führt ExcelInterop vor; Excel- und Access-Menüpunkte über SafeDo:
         ///           Fehler ( z. B. defekte Datei ) werden angezeigt statt das Programm abzubrechen;
         ///           beim Start Paketnummer ( PackageInfo ) und Version des Beispielprogramms anzeigen;
@@ -42,8 +41,9 @@ namespace DbaseFrame
         ///           beim Schreiben nur noch „abgebrochen“; Menüpunkte „column names of every table / sheet“ in allen
         ///           drei Menüs ( ReadColumnNames, ShowColumnNames ); Schreiben zeigt den echten Namen ( writtenTableName )
         ///           28.11.26 ( 2 ): Tabellen- und Blattschleifen zählen bis GetTableCount / GetSheetCount ( vorher bis zum leeren Namen )
+        /// 30.11.26: Fenstertitel DbaseFrame-Demo ( vorher MainWindow )
         /// </summary>
-        Version version = new Version( "1.0.7" );
+        Version version = new Version( "1.1.0" );
 
         // Excel bzw. Access über OleDb; null, solange keine Datei geöffnet ist ( ExcelDo, AccessDo )
         ExcelOleDb? dbfExcel = null;
