@@ -69,11 +69,7 @@ Enough documentation is not to be found. AI answers change from day to day and y
 
 Very annoying is the fact that written 'doubles' are not recognized as 'doubles' from Excel but they seem to be 'string'. I couldn't find the solution for that problem.
 
-**Update 27.11.2026:** the cause is found and fixed. Closing and reopening the connection between 'CREATE TABLE' and 'INSERT INTO' makes the ACE driver store every number as text. Keeping the connection open writes real numbers ( checked in the xlsx file itself ).
-
 Second problem for correctness is the produced table from writing is seen in Excel as one table ( good ) but if you read them in with this code two tables are found. The next barrier for the usability of **OleDb**.
-
-**Update 27.11.2026:** the reason: 'CREATE TABLE' makes the ACE driver create a sheet 'newStrings' **and** a named range 'newStrings' on it ( seen in the xlsx file ). Reading lists both: 'newStrings' ( the named range ) and 'newStrings$' ( the sheet ). Both deliver the same data, you can choose either.
 
 I will let this code stay as good example but only for the interest. You could use it as dirty version of data management but **Interop** there and many people have the Office suite via their OneDrive like i do. 
 
@@ -86,11 +82,8 @@ An example procedure for testing the class is given here.
 3. **'read table names by number'** show how to query the table's name with a index number.
 4. **'read chosen table as List of string[]'** will read any cell of the table as a 'string'.
 5. **'read the chosen table as List of double[]'** will read the cells as double if they are of that type or you will see a 0 ( standard initialization ). Good for buffering data in with no exception.
-   **Update 27.11.2026:** the data have to fit now: empty cells give 0, TRUE/FALSE 1/0, a number as text ( "1,5" ) is converted, but any other text gives an error message with row and column. Before, text was silently 0.
 6. **'write the read double-list to a new file'** will create a new file with the data in it.
 7. **'write the read string-list to a new file'** will do the same for the read string values.
-   **Update 27.11.2026:** both report the result ( written / nothing written ), a cancelled dialog writes nothing, and with headers the read column names become the column names of the new table.
-   **Update 30.11.2026:** the menu also has **'read the column names of every table'** and **'read the chosen table as List of types'** ( the .NET type of every cell ).
 
 The demo is using one instance of the **'ExcelOleDb'** class for the whole show. While i use internally lists for the read data you easily can use arrays as they are sort of ambiguous towards each other.
 
@@ -138,9 +131,6 @@ That showed up one limitation of Access: you can't change a field type after cre
 I read that Microsoft did drop OleDb years ago and didn't continue to develop it further. But with .NET 8.x it is still there and thus should work ( **update:** the project now targets .NET 10, 'System.Data.OleDb' 11.0.0, still working ). While the shortcut ACE in the drivers name would mean 'Access Connectivity Engine' it is long from working - why do they add it to the system then?
 
 For completeness i let the stuff stay here.
-
-**Update 27.11.2026:** reading Access works ( 'AccessOleDb', tested with the files 'Access_Test.accdb' and '.mdb' ): every number type ( also Int16, Decimal, Byte, date ) is read, text in a number column gives an error message, the table choice shows only your own tables ( no 'MSys...' system tables ). Writing works too: the ACE driver cannot create a new Access file via OleDb ( "file not found" ), so the new file is created with **ADOX** ( comes with the ACE driver ) and then filled. Access keeps trailing spaces in texts, Excel via ACE does not.
-
 
 
 ## <u>4. Excel Interop</u>
@@ -198,64 +188,20 @@ Like before you can read the contents of the excel file as type-, string- or dou
             excel.ExcelInteropQuit( );       // always at the end, otherwise Excel keeps running ( update 28.11.2026 )
 ```
 
-In writing the data to an excel workbook the strength of the interop classes can be seen: one assignment of 'Value2' for the whole range. **Update 27.11.2026:** 'WriteDoublesToNewTarget' / 'WriteStringsToNewTarget' really create and save the new file ( with the header row, if read with headers ), return false if the dialog is cancelled, and Excel is ended completely by 'ExcelInteropQuit( )' ( every COM object is released, otherwise Excel keeps running ).
+In writing the data to an excel workbook the strength of the interop classes can be seen: one assignment of 'Value2' for the whole range. 
 
 
 
-## <u>5. State 30.11.2026 ( package 1.1.13 )</u>
-
-**The data have to fit, otherwise there is an error message** – nothing is bent silently:
-
-- an empty sheet, a sheet with only a header row, an empty first/last row or column of the data rectangle
-- text where a number is expected ( with cell address or row and column )
-- NaN or infinity when writing, texts longer than 255 characters when writing with OleDb
-- empty cells inside the data become "" or 0, TRUE/FALSE become 1/0, Excel errors ( #DIV/0! ) become 0 or their text
-
-**Reading is all or nothing:** if a read fails, its result field is empty ( not half filled, not the data of an earlier read ), and writing without data reports it.
-
-**Files:** missing, damaged, password protected or locked files give an understandable message. A file locked completely by another program used to crash the whole program inside the ACE driver; this is now checked beforehand.
-
-**Classes and versions:** 'ExcelInterop' 1.1.7 ( Excel via COM, needs Excel ), 'ExcelOleDb' 1.1.2 and 'AccessOleDb' 1.1.1 ( ACE driver ). The package number is kept in the project file; 'PackageInfo' delivers version and commit, the demo program shows them at the start.
-
-**Known limit of the ACE driver:** it guesses the type of a column from the first 8 rows. Text appearing later in a number column comes in as empty ( 0 ). For strict checking of every cell use 'ExcelInterop'.
-
-**Demo program:** menus 'OleDb Excel', 'Interop Excel' ( 15 items ) and 'OleDb Access'; every error is shown in the window and the program goes on. Test files: 'Parable_Demo.xlsx', 'StringGolfer.xlsx' ( texts ), 'Defekt_Test.xlsx' ( damaged ), 'Access_Test.accdb'.
-
-**Update 28.11.2026 ( package 1.0.9 ):** all three classes offer 'ReadColumnNames( int numTable )': the column names of a table or sheet without reading the data, the same names a read puts into 'headers'. A number that does not exist and an empty sheet give an error message. The demo program shows the column names of every table or sheet in each of its three menus ( new menu item, so 'Interop Excel' has 15 items now ); an empty sheet shows its error in its own line. 'AccessOleDb.ColumnNameDummy( )' did nothing and is marked obsolete. 'ExcelOleDb' now counts only worksheets ( no named ranges like the print area or an autofilter ); its numbers follow the alphabetical order of the ACE driver, while 'ExcelInterop' counts in the order of the sheets in Excel. Versions: 'ExcelInterop' 1.0.9, 'ExcelOleDb' 1.0.15, 'AccessOleDb' 1.0.7. New test files: 'Blaetter_Test.xlsx' ( several sheets, empty sheet, header only, duplicate headers, mixed column ), 'Leer_Test.xlsx' and damaged files ( 'Null_Test.xlsx', 'KeinZip_Test.xlsx', 'ZipOhneMappe_Test.xlsx', 'XmlKaputt_Test.xlsx' ).
-
-**Update 28.11.2026 ( limits of the ACE driver behind 'ExcelOleDb', measured ):** the driver guesses the type of a column from its first 8 rows. Text that comes later in a number column ( 'no number', TRUE, '1,5' ) arrives in 'ReadStringList' as an empty text, without an error. A damaged sheet inside the workbook can be read up to the damaged spot without an error ( 'XmlKaputt_Test.xlsx': 3 of 10 rows ). 'ExcelInterop' takes every cell value from Excel itself and does not guess column types, so it suits mixed columns better.
-
-**Update 28.11.2026 ( writing without message boxes from the library ):** the classes no longer show a message box of their own, so they can also be used where nobody can click ( service, server ). All six 'Write…ToNewTarget' functions have a new last parameter 'overwrite' ( default false ). Writing without data throws an 'InvalidOperationException'. An existing target file is replaced only if it was confirmed in the save dialog ( Windows asks there itself ) or 'overwrite: true' was passed; otherwise an 'IOException' is thrown and the file stays untouched. A target file that cannot be replaced ( opened in another program, read-only ) also gives an 'IOException'. The new file is first written to a temporary file in the same folder and replaces the old one only when writing has succeeded: if anything fails while writing, the old file is unchanged ( before, it was deleted first and could be lost ). 'ExcelInterop' refuses the workbook that is open as target ( Excel cannot save a new workbook under its name ). The return value false now means only: the dialog was cancelled. The file dialogs themselves are still part of the classes. A folder where no file may be created ( missing, no write permission ) gives an 'IOException' that names the folder.
-
-**Update 28.11.2026 ( table names when writing with OleDb, measured with the ACE driver ):** the name of the new table is checked before the dialog and an invalid one gives an 'ArgumentException' with the reason ( before, the driver only said 'syntax error in CREATE TABLE' ). Allowed are at most 64 characters, no leading space, and not the characters ! ` [ ] plus : $ for Excel and . for Access. Note for Excel: the driver creates the sheet with a changed name – spaces and other special characters become _, a dot becomes #, a leading digit gets a _ in front, more than 31 characters are cut off ( 'a b' becomes sheet 'a_b' ). Access keeps the name as given. Therefore all three classes now have the field 'writtenTableName': after a successful write it holds the real name of the new table or sheet, in the form 'GetTableName' / 'GetSheetName' of the class deliver it ( 'a_b$' for 'ExcelOleDb', 'Tabelle1' when 'ExcelInterop' got an empty name ); it is empty at the start of every write and stays empty if the write fails.
-
-**Update 28.11.2026 ( 'ExcelInteropQuit' saves only own changes ):** before, 'ExcelInteropQuit( )' closed every workbook that was not opened read only with 'SaveChanges: true'. Excel then writes the file whenever it marks the workbook as changed – also after a recalculation, without any write by the program ( measured: a workbook with =NOW( ) is written after a calculation ). Now the workbook is saved on closing only if the class itself changed it since opening or the last 'SaveWorkbook' / 'SaveWorkbookAs' ( 'WriteStrings', 'WriteDoubles', 'AppendRow…', 'CleanSheet', 'SetSheetName', 'NewSheet' ). Reading alone never saves. Opened read only, nothing is saved, as before. All public members now have XML documentation ( IntelliSense ).
-
-**Update 28.11.2026 ( package 1.0.9: core for older environments, log functions ):** the package now contains two builds: `net10.0-windows7.0` ( as before, with the demo program and the file dialogs ) and **`netstandard2.0`**, a core without user interface for older environments ( e.g. cTrader with .NET 6 ). In the `netstandard2.0` build the file dialogs and the table dialog are not available: `DialogFileNameLoad` / `DialogFileNameSave` return false, `ReadTableNames` / `ReadSheetNames` return -1; pass file names and table numbers directly. Only `ExcelInterop` is tested there ( OleDb is not usable on .NET 6 ).
-
-New in `ExcelInterop` for log files: `OpenOrCreateWorkbook( firstSheetName )` opens the workbook for writing or creates it, `SelectOrCreateSheet( name, header )` selects or creates one sheet per routine ( a new or empty sheet gets the header row ), `InsertRowTop( values )` inserts the newest row directly below the header: `DateTime` values become Excel dates ( dd.mm.yy hh:mm:ss ), texts stay texts ( a text like "=NOW()" is not executed as a formula ). The workbook may stay open for many entries; save with `SaveWorkbook( )` and call `ExcelInteropQuit( )` at the end.
-
-Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ); `SaveWorkbook` and `SaveWorkbookAs` return false instead ( update 30.11.2026 ).
-
-**Update 30.11.2026 ( package 1.1.13: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
-
-- **Writing with OleDb:** NaN or infinity gives an 'ArgumentException' ( before: Excel stored an empty cell, Access the NaN ). Rows of different length or a missing row give an 'ArgumentException' ( before: the surplus values were lost ). A null text becomes empty in both classes.
-- **Reading numbers ( all classes ):** the texts 'NaN', '∞' or '1E999' are not numbers.
-- **'ExcelInterop' texts:** more than 32767 characters ( 'maxCellLength' ) give an 'ArgumentException' ( before: cut off ); a leading apostrophe stays part of the text ( before: lost ).
-- **'InsertRowTop':** everything is checked before the row is inserted: float NaN, dates before 1900 and types Excel cannot store ( e.g. TimeSpan, Guid ) give an 'ArgumentException'; a char is a text.
-- **'ExcelInteropQuit'** always releases everything, even if Excel has died. If own changes could not be saved, it throws an 'IOException' afterwards ( before: no message and Excel kept running ).
-- **'OpenWorkbook'** with a workbook still open closes that one first and saves its own changes; if that fails, it stays open and the return value is false.
-- **'NewSheet'** checks the name before it adds the sheet. 'Write…ToNewTarget' needs a running Excel ( not after 'ExcelInteropQuit' ). 'SaveWorkbook' and 'SaveWorkbookAs' without an open workbook return false, they do not throw.
-
-Known limits ( measured ): 'ExcelOleDb' stores numbers with 15 digits ( 1/3 comes back slightly different, double.MaxValue as 0 ); 'AccessOleDb' is exact, 'ExcelInterop' too except the smallest numbers ( double.Epsilon becomes 0 ). New files are always .xlsx or .accdb: other endings ( .xls, .xlsb, .csv, .txt, .mdb ) either fail or get that content under the wrong ending, and 'ExcelOleDb' needs the ending .xlsx in the name. A semicolon in the file name does not work with OleDb, it does with 'ExcelInterop'. 'new ExcelOleDb( )' without a name opens 'Parable_Demo.xlsx' of the working directory without header row, although 'useHeader' is true. A text of 32766 or 32767 characters as the only cell of a write gives Excel's own error. Excel may take some seconds to end. The `netstandard2.0` build of 'ExcelInterop' behaved the same under .NET 6 in all these tests.
 
 Versions: 'ExcelInterop' 1.1.7, 'ExcelOleDb' 1.1.2, 'AccessOleDb' 1.1.1. The file 'LICENSE.txt' ( GPL ) was removed, the license is Apache 2.0. The window of the demo program is now called 'DbaseFrame-Demo'.
 
-## <u>6.Donations</u>
+## <u>5.Donations</u>
 
 You can if you want donate to me for the **GitHub content**. I always can use it, thank you.
 
 https://www.paypal.com/ncp/payment/QBF7E2ZG4J8NU
+
+
 
 ## <u>7. Appendix</u>
 
@@ -308,3 +254,50 @@ Purpose: find out what the classes do with data that do not fit, before somebody
 Counting the Excel processes needs patience: Excel took up to 7 seconds to end, counting too early looks like an error.
 
 **Not covered:** the menu 'OleDb Access' is not clicked by the script ( its functions are tested by the console programs ), other languages than German Windows and Excel, other versions of Excel.
+
+## <u>8. State 30.11.2026 ( package 1.1.13 )</u>
+
+**The data have to fit, otherwise there is an error message** – nothing is bent silently:
+
+- an empty sheet, a sheet with only a header row, an empty first/last row or column of the data rectangle
+- text where a number is expected ( with cell address or row and column )
+- NaN or infinity when writing, texts longer than 255 characters when writing with OleDb
+- empty cells inside the data become "" or 0, TRUE/FALSE become 1/0, Excel errors ( #DIV/0! ) become 0 or their text
+
+**Reading is all or nothing:** if a read fails, its result field is empty ( not half filled, not the data of an earlier read ), and writing without data reports it.
+
+**Files:** missing, damaged, password protected or locked files give an understandable message. A file locked completely by another program used to crash the whole program inside the ACE driver; this is now checked beforehand.
+
+**Classes and versions:** 'ExcelInterop' 1.1.7 ( Excel via COM, needs Excel ), 'ExcelOleDb' 1.1.2 and 'AccessOleDb' 1.1.1 ( ACE driver ). The package number is kept in the project file; 'PackageInfo' delivers version and commit, the demo program shows them at the start.
+
+**Known limit of the ACE driver:** it guesses the type of a column from the first 8 rows. Text appearing later in a number column comes in as empty ( 0 ). For strict checking of every cell use 'ExcelInterop'.
+
+**Demo program:** menus 'OleDb Excel', 'Interop Excel' ( 15 items ) and 'OleDb Access'; every error is shown in the window and the program goes on. Test files: 'Parable_Demo.xlsx', 'StringGolfer.xlsx' ( texts ), 'Defekt_Test.xlsx' ( damaged ), 'Access_Test.accdb'.
+
+**Update 28.11.2026 ( package 1.0.9 ):** all three classes offer 'ReadColumnNames( int numTable )': the column names of a table or sheet without reading the data, the same names a read puts into 'headers'. A number that does not exist and an empty sheet give an error message. The demo program shows the column names of every table or sheet in each of its three menus ( new menu item, so 'Interop Excel' has 15 items now ); an empty sheet shows its error in its own line. 'AccessOleDb.ColumnNameDummy( )' did nothing and is marked obsolete. 'ExcelOleDb' now counts only worksheets ( no named ranges like the print area or an autofilter ); its numbers follow the alphabetical order of the ACE driver, while 'ExcelInterop' counts in the order of the sheets in Excel. Versions: 'ExcelInterop' 1.0.9, 'ExcelOleDb' 1.0.15, 'AccessOleDb' 1.0.7. New test files: 'Blaetter_Test.xlsx' ( several sheets, empty sheet, header only, duplicate headers, mixed column ), 'Leer_Test.xlsx' and damaged files ( 'Null_Test.xlsx', 'KeinZip_Test.xlsx', 'ZipOhneMappe_Test.xlsx', 'XmlKaputt_Test.xlsx' ).
+
+**Update 28.11.2026 ( limits of the ACE driver behind 'ExcelOleDb', measured ):** the driver guesses the type of a column from its first 8 rows. Text that comes later in a number column ( 'no number', TRUE, '1,5' ) arrives in 'ReadStringList' as an empty text, without an error. A damaged sheet inside the workbook can be read up to the damaged spot without an error ( 'XmlKaputt_Test.xlsx': 3 of 10 rows ). 'ExcelInterop' takes every cell value from Excel itself and does not guess column types, so it suits mixed columns better.
+
+**Update 28.11.2026 ( writing without message boxes from the library ):** the classes no longer show a message box of their own, so they can also be used where nobody can click ( service, server ). All six 'Write…ToNewTarget' functions have a new last parameter 'overwrite' ( default false ). Writing without data throws an 'InvalidOperationException'. An existing target file is replaced only if it was confirmed in the save dialog ( Windows asks there itself ) or 'overwrite: true' was passed; otherwise an 'IOException' is thrown and the file stays untouched. A target file that cannot be replaced ( opened in another program, read-only ) also gives an 'IOException'. The new file is first written to a temporary file in the same folder and replaces the old one only when writing has succeeded: if anything fails while writing, the old file is unchanged ( before, it was deleted first and could be lost ). 'ExcelInterop' refuses the workbook that is open as target ( Excel cannot save a new workbook under its name ). The return value false now means only: the dialog was cancelled. The file dialogs themselves are still part of the classes. A folder where no file may be created ( missing, no write permission ) gives an 'IOException' that names the folder.
+
+**Update 28.11.2026 ( table names when writing with OleDb, measured with the ACE driver ):** the name of the new table is checked before the dialog and an invalid one gives an 'ArgumentException' with the reason ( before, the driver only said 'syntax error in CREATE TABLE' ). Allowed are at most 64 characters, no leading space, and not the characters ! ` [ ] plus : $ for Excel and . for Access. Note for Excel: the driver creates the sheet with a changed name – spaces and other special characters become _, a dot becomes #, a leading digit gets a _ in front, more than 31 characters are cut off ( 'a b' becomes sheet 'a_b' ). Access keeps the name as given. Therefore all three classes now have the field 'writtenTableName': after a successful write it holds the real name of the new table or sheet, in the form 'GetTableName' / 'GetSheetName' of the class deliver it ( 'a_b$' for 'ExcelOleDb', 'Tabelle1' when 'ExcelInterop' got an empty name ); it is empty at the start of every write and stays empty if the write fails.
+
+**Update 28.11.2026 ( 'ExcelInteropQuit' saves only own changes ):** before, 'ExcelInteropQuit( )' closed every workbook that was not opened read only with 'SaveChanges: true'. Excel then writes the file whenever it marks the workbook as changed – also after a recalculation, without any write by the program ( measured: a workbook with =NOW( ) is written after a calculation ). Now the workbook is saved on closing only if the class itself changed it since opening or the last 'SaveWorkbook' / 'SaveWorkbookAs' ( 'WriteStrings', 'WriteDoubles', 'AppendRow…', 'CleanSheet', 'SetSheetName', 'NewSheet' ). Reading alone never saves. Opened read only, nothing is saved, as before. All public members now have XML documentation ( IntelliSense ).
+
+**Update 28.11.2026 ( package 1.0.9: core for older environments, log functions ):** the package now contains two builds: `net10.0-windows7.0` ( as before, with the demo program and the file dialogs ) and **`netstandard2.0`**, a core without user interface for older environments ( e.g. cTrader with .NET 6 ). In the `netstandard2.0` build the file dialogs and the table dialog are not available: `DialogFileNameLoad` / `DialogFileNameSave` return false, `ReadTableNames` / `ReadSheetNames` return -1; pass file names and table numbers directly. Only `ExcelInterop` is tested there ( OleDb is not usable on .NET 6 ).
+
+New in `ExcelInterop` for log files: `OpenOrCreateWorkbook( firstSheetName )` opens the workbook for writing or creates it, `SelectOrCreateSheet( name, header )` selects or creates one sheet per routine ( a new or empty sheet gets the header row ), `InsertRowTop( values )` inserts the newest row directly below the header: `DateTime` values become Excel dates ( dd.mm.yy hh:mm:ss ), texts stay texts ( a text like "=NOW()" is not executed as a formula ). The workbook may stay open for many entries; save with `SaveWorkbook( )` and call `ExcelInteropQuit( )` at the end.
+
+Changed: `GetTableName` / `GetSheetName` throw an `ArgumentOutOfRangeException` for a number that does not exist ( before: empty text ); use the new `GetTableCount( )` / `GetSheetCount( )`. Without an open workbook the `ExcelInterop` functions throw an `InvalidOperationException` with the reason ( before: NullReferenceException ); `SaveWorkbook` and `SaveWorkbookAs` return false instead ( update 30.11.2026 ).
+
+**Update 30.11.2026 ( package 1.1.13: final check, every case measured ):** data that do not fit now give an error message where they were changed or lost silently before:
+
+- **Writing with OleDb:** NaN or infinity gives an 'ArgumentException' ( before: Excel stored an empty cell, Access the NaN ). Rows of different length or a missing row give an 'ArgumentException' ( before: the surplus values were lost ). A null text becomes empty in both classes.
+- **Reading numbers ( all classes ):** the texts 'NaN', '∞' or '1E999' are not numbers.
+- **'ExcelInterop' texts:** more than 32767 characters ( 'maxCellLength' ) give an 'ArgumentException' ( before: cut off ); a leading apostrophe stays part of the text ( before: lost ).
+- **'InsertRowTop':** everything is checked before the row is inserted: float NaN, dates before 1900 and types Excel cannot store ( e.g. TimeSpan, Guid ) give an 'ArgumentException'; a char is a text.
+- **'ExcelInteropQuit'** always releases everything, even if Excel has died. If own changes could not be saved, it throws an 'IOException' afterwards ( before: no message and Excel kept running ).
+- **'OpenWorkbook'** with a workbook still open closes that one first and saves its own changes; if that fails, it stays open and the return value is false.
+- **'NewSheet'** checks the name before it adds the sheet. 'Write…ToNewTarget' needs a running Excel ( not after 'ExcelInteropQuit' ). 'SaveWorkbook' and 'SaveWorkbookAs' without an open workbook return false, they do not throw.
+
+Known limits ( measured ): 'ExcelOleDb' stores numbers with 15 digits ( 1/3 comes back slightly different, double.MaxValue as 0 ); 'AccessOleDb' is exact, 'ExcelInterop' too except the smallest numbers ( double.Epsilon becomes 0 ). New files are always .xlsx or .accdb: other endings ( .xls, .xlsb, .csv, .txt, .mdb ) either fail or get that content under the wrong ending, and 'ExcelOleDb' needs the ending .xlsx in the name. A semicolon in the file name does not work with OleDb, it does with 'ExcelInterop'. 'new ExcelOleDb( )' without a name opens 'Parable_Demo.xlsx' of the working directory without header row, although 'useHeader' is true. A text of 32766 or 32767 characters as the only cell of a write gives Excel's own error. Excel may take some seconds to end. The `netstandard2.0` build of 'ExcelInterop' behaved the same under .NET 6 in all these tests.
